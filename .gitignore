@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Environment / secrets
+.env
+
+# Training data outputs & caches (large binary/generated files)
+lax_training/
+
+# Scraped statute text (large, generated)
+statutes_text/
+
+# OS
+Thumbs.db
+.DS_Store

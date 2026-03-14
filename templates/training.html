@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+{% set active_page = "training" %}
+{% block title %}Training Data{% endblock %}
+
+{% block content %}
+<!-- Page intro -->
+<div class="page-intro">
+  <div class="pi-icon" style="background:linear-gradient(135deg,rgba(244,114,182,.2),rgba(236,72,153,.2))">🤖</div>
+  <div>
+    <div class="pi-title">Training Data Pipeline</div>
+    <div class="pi-sub">
+      GPT-4.1-mini · AI Humanizer training · SFT + DPO + Eval · ≤ 5 M tokens total
+    </div>
+  </div>
+</div>
+
+<!-- Token budget legend -->
+<div style="
+  display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+  margin-bottom:20px;
+" id="budget-grid">
+
+  <div class="stat-card" style="--accent-lo:rgba(244,114,182,.12)">
+    <span class="s-icon">🧠</span>
+    <div class="s-label">SFT Train</div>
+    <div class="s-value" id="stat-sft">—</div>
+    <div class="s-sub" id="dl-sft-info">not ready</div>
+    <div class="s-progress">
+      <div class="s-progress-bar" id="bar-sft"
+           style="width:0%;background:linear-gradient(90deg,var(--pink),#ec4899)"></div>
+    </div>
+    <div class="s-sub" style="margin-top:6px">budget: 2 M tokens</div>
+  </div>
+
+  <div class="stat-card" style="--accent-lo:rgba(244,114,182,.12)">
+    <span class="s-icon">⚡</span>
+    <div class="s-label">DPO Train</div>
+    <div class="s-value" id="stat-dpo">—</div>
+    <div class="s-sub" id="dl-dpo-info">not ready</div>
+    <div class="s-progress">
+      <div class="s-progress-bar" id="bar-dpo"
+           style="width:0%;background:linear-gradient(90deg,var(--pink),#ec4899)"></div>
+    </div>
+    <div class="s-sub" style="margin-top:6px">budget: 1.5 M tokens</div>
+  </div>
+
+  <div class="stat-card" style="--accent-lo:rgba(251,191,36,.1)">
+    <span class="s-icon">🔬</span>
+    <div class="s-label">SFT Eval</div>
+    <div class="s-value" id="stat-eval-sft">—</div>
+    <div class="s-sub" id="dl-eval-sft-info">not ready</div>
+    <div class="s-progress">
+      <div class="s-progress-bar" id="bar-eval-sft"
+           style="width:0%;background:linear-gradient(90deg,var(--amber),#f59e0b)"></div>
+    </div>
+    <div class="s-sub" style="margin-top:6px">budget: 250 K tokens</div>
+  </div>
+
+  <div class="stat-card" style="--accent-lo:rgba(251,191,36,.1)">
+    <span class="s-icon">🎯</span>
+    <div class="s-label">DPO Eval</div>
+    <div class="s-value" id="stat-eval-dpo">—</div>
+    <div class="s-sub" id="dl-eval-dpo-info">not ready</div>
+    <div class="s-progress">
+      <div class="s-progress-bar" id="bar-eval-dpo"
+           style="width:0%;background:linear-gradient(90deg,var(--amber),#f59e0b)"></div>
+    </div>
+    <div class="s-sub" style="margin-top:6px">budget: 200 K tokens</div>
+  </div>
+
+</div>
+
+<!-- API key bar -->
+<div class="api-key-bar">
+  <span class="key-icon">🔑</span>
+  <label for="openai-key">OpenAI API Key</label>
+  <input id="openai-key" class="api-key-input" type="password"
+    placeholder="sk-proj-…" autocomplete="off"
+    oninput="localStorage.setItem('openai_key', this.value)"/>
+  <span style="font-size:11px;color:var(--text-3)">Stored locally · never sent to our servers</span>
+</div>
+
+<!-- Partition info bar -->
+<div id="dl-partition-info"
+     style="font-size:11px;color:var(--text-3);margin-bottom:14px;
+            font-family:'JetBrains Mono',monospace;padding-left:4px"></div>
+
+<!-- Two-col: jobs + log -->
+<div class="two-col">
+
+  <!-- LEFT: job panel -->
+  <div class="section-gap">
+    <div class="panel">
+      <div class="panel-header"><span class="ph-icon">🤖</span> Training Jobs</div>
+      <div class="job-list">
+
+        <!-- SFT Train -->
+        <div class="job-group-label">Supervised Fine-Tuning</div>
+
+        <div class="job-row" id="row-training-sft" onclick="selectJob('training-sft')">
+          <div class="j-left">
+            <div class="j-icon">🧠</div>
+            <div class="j-info">
+              <div class="j-name">SFT Train Dataset</div>
+              <div class="j-desc">2 M-token humanizer training pairs</div>
+            </div>
+          </div>
+          <div class="j-right">
+            <span class="pill pill-idle" id="pill-training-sft">idle</span>
+            <button class="btn btn-primary btn-sm"
+              id="btn-start-training-sft"
+              onclick="startTrainJob('training-sft',event)">▶ Generate</button>
+            <button class="btn btn-danger btn-sm"
+              id="btn-stop-training-sft"
+              onclick="stopJob('training-sft',event)" style="display:none">■ Stop</button>
+          </div>
+        </div>
+
+        <!-- DPO Train -->
+        <div class="job-group-label">Direct Preference Optimisation</div>
+
+        <div class="job-row" id="row-training-dpo" onclick="selectJob('training-dpo')">
+          <div class="j-left">
+            <div class="j-icon">⚡</div>
+            <div class="j-info">
+              <div class="j-name">DPO Train Dataset</div>
+              <div class="j-desc">1.5 M-token preferred/rejected pairs</div>
+            </div>
+          </div>
+          <div class="j-right">
+            <span class="pill pill-idle" id="pill-training-dpo">idle</span>
+            <button class="btn btn-primary btn-sm"
+              id="btn-start-training-dpo"
+              onclick="startTrainJob('training-dpo',event)">▶ Generate</button>
+            <button class="btn btn-danger btn-sm"
+              id="btn-stop-training-dpo"
+              onclick="stopJob('training-dpo',event)" style="display:none">■ Stop</button>
+          </div>
+        </div>
+
+        <!-- Evals -->
+        <div class="job-group-label">Evaluation Sets</div>
+
+        <div class="job-row" id="row-training-eval-sft" onclick="selectJob('training-eval-sft')">
+          <div class="j-left">
+            <div class="j-icon">🔬</div>
+            <div class="j-info">
+              <div class="j-name">SFT Eval Dataset</div>
+              <div class="j-desc">250 K-token held-out eval (OpenAI Evals API)</div>
+            </div>
+          </div>
+          <div class="j-right">
+            <span class="pill pill-idle" id="pill-training-eval-sft">idle</span>
+            <button class="btn btn-primary btn-sm"
+              id="btn-start-training-eval-sft"
+              onclick="startTrainJob('training-eval-sft',event)">▶ Generate</button>
+            <button class="btn btn-danger btn-sm"
+              id="btn-stop-training-eval-sft"
+              onclick="stopJob('training-eval-sft',event)" style="display:none">■ Stop</button>
+          </div>
+        </div>
+
+        <div class="job-row" id="row-training-eval-dpo" onclick="selectJob('training-eval-dpo')">
+          <div class="j-left">
+            <div class="j-icon">🎯</div>
+            <div class="j-info">
+              <div class="j-name">DPO Eval Dataset</div>
+              <div class="j-desc">200 K-token held-out eval for preference model</div>
+            </div>
+          </div>
+          <div class="j-right">
+            <span class="pill pill-idle" id="pill-training-eval-dpo">idle</span>
+            <button class="btn btn-primary btn-sm"
+              id="btn-start-training-eval-dpo"
+              onclick="startTrainJob('training-eval-dpo',event)">▶ Generate</button>
+            <button class="btn btn-danger btn-sm"
+              id="btn-stop-training-eval-dpo"
+              onclick="stopJob('training-eval-dpo',event)" style="display:none">■ Stop</button>
+          </div>
+        </div>
+
+      </div><!-- /job-list -->
+
+      <!-- Download bar -->
+      <div class="download-bar">
+        <span class="dl-label">⬇ Downloads</span>
+
+        <a id="dl-sft" class="btn-download dl-disabled"
+           href="/api/download/sft"
+           onclick="return checkDownload('dl-sft',event)">
+          🧠 sft_train.jsonl <span class="dl-badge" id="dl-sft-info-btn">·</span>
+        </a>
+
+        <a id="dl-dpo" class="btn-download dl-disabled"
+           href="/api/download/dpo"
+           onclick="return checkDownload('dl-dpo',event)">
+          ⚡ dpo_train.jsonl <span class="dl-badge" id="dl-dpo-info-btn">·</span>
+        </a>
+        <button class="btn btn-ghost btn-sm" title="Randomly discard half the lines in-place"
+                onclick="halveDpo(event)" style="font-size:11px;padding:4px 10px">✂ Halve DPO</button>
+
+        <a id="dl-eval-sft" class="btn-download dl-disabled"
+           href="/api/download/eval-sft"
+           onclick="return checkDownload('dl-eval-sft',event)">
+          🔬 sft_eval.jsonl <span class="dl-badge" id="dl-eval-sft-info-btn">·</span>
+        </a>
+
+        <a id="dl-eval-dpo" class="btn-download dl-disabled"
+           href="/api/download/eval-dpo"
+           onclick="return checkDownload('dl-eval-dpo',event)">
+          🎯 dpo_eval.jsonl <span class="dl-badge" id="dl-eval-dpo-info-btn">·</span>
+        </a>
+      </div>
+
+    </div><!-- /panel -->
+
+    <!-- What this trains panel -->
+    <div class="panel">
+      <div class="panel-header"><span class="ph-icon">📖</span> What this trains</div>
+      <div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;color:var(--text-2);line-height:1.7">
+        <div>
+          <strong style="color:var(--text)">Task:</strong>
+          Humanize an AI-generated academic essay into natural, authentic student writing.
+        </div>
+        <div>
+          <strong style="color:var(--text)">Input (user):</strong>
+          AI-roboticized version of a real essay — uniform sentences, heavy "Furthermore/Moreover" signposting, no personal voice.
+        </div>
+        <div>
+          <strong style="color:var(--text)">Output (assistant):</strong>
+          The original human-written essay with varied sentences, genuine critical voice, and academic burstiness.
+        </div>
+        <div>
+          <strong style="color:var(--text)">Preserved verbatim:</strong>
+          All quoted passages, all in-text citations, full reference sections, and paragraph structure.
+        </div>
+        <div>
+          <strong style="color:var(--text)">Essays:</strong>
+          Quality-filtered from MICUSP (829) + BAWE (2761), domain-balanced (≤ 30% any discipline), strictly partitioned — SFT and DPO essays never overlap.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /LEFT section-gap -->
+
+  <!-- RIGHT: Log -->
+  <div class="panel log-wrap">
+    <div class="log-header">
+      <div class="log-header-left">
+        <span class="log-title">Log Output</span>
+        <span class="log-job-tag" id="log-title">select a job</span>
+      </div>
+      <div class="log-controls">
+        <button class="btn btn-ghost btn-sm" id="btn-autoscroll" onclick="toggleAutoscroll()">Scroll ✓</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearLog()">Clear</button>
+      </div>
+    </div>
+    <div class="log-box" id="log-box">
+      <div class="log-empty">
+        <span class="le-icon">🤖</span>
+        <p>Enter your OpenAI key and click Generate on any job</p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /two-col -->
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // restore key
+  const saved = localStorage.getItem('openai_key');
+  if (saved) { const el = document.getElementById('openai-key'); if (el) el.value = saved; }
+
+  window.halveDpo = function(event) {
+    if (event) event.stopPropagation();
+    const badge = document.getElementById('dl-dpo-info-btn');
+    const before = badge ? badge.textContent : '?';
+    if (!confirm(`Randomly discard half the lines of dpo_train.jsonl (currently ${before})?\nThis cannot be undone.`)) return;
+    fetch('/api/training/halve/dpo', { method: 'POST' })
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) { alert('Error: ' + d.error); return; }
+        alert(`Done. ${d.before} lines \u2192 ${d.after} lines.`);
+        refreshTrainingStatus();
+      })
+      .catch(() => alert('Request failed'));
+  };
+  window.refreshTrainingStatus = function() {
+    fetch('/api/training/status').then(r=>r.json()).then(data=>{
+
+      // ── Budget stat cards ──────────────────────────────────────────────
+      function _setCard(key, jobId, statId, barId, budget) {
+        const info    = data[key];
+        const el      = document.getElementById(statId);
+        const bar     = document.getElementById(barId);
+        const running = _jobIsRunning(jobId);
+        if (el) {
+          if (info && info.exists && info.lines > 0) el.textContent = info.lines.toLocaleString();
+          else if (running)                          el.textContent = '⟳';
+          else                                       el.textContent = '—';
+        }
+        if (bar) {
+          const lines = (info && info.lines) || 0;
+          bar.style.width = Math.min((lines * 3500 / budget) * 100, 100) + '%';
+        }
+      }
+      _setCard('sft',      'training-sft',      'stat-sft',      'bar-sft',      2_000_000);
+      _setCard('dpo',      'training-dpo',      'stat-dpo',      'bar-dpo',      1_500_000);
+      _setCard('eval_sft', 'training-eval-sft', 'stat-eval-sft', 'bar-eval-sft',   250_000);
+      _setCard('eval_dpo', 'training-eval-dpo', 'stat-eval-dpo', 'bar-eval-dpo',   200_000);
+
+      // ── Download buttons ───────────────────────────────────────────────
+      function _dl(key, jobId, dlId, infoId, btnBadgeId) {
+        const info    = data[key];
+        const exists  = !!(info && info.exists && info.lines > 0);
+        const running = _jobIsRunning(jobId);
+        const el      = document.getElementById(dlId);
+        const inf     = document.getElementById(infoId);
+        const badge   = document.getElementById(btnBadgeId);
+        if (el)    el.classList.toggle('dl-disabled', !exists);
+        if (inf)   inf.textContent = exists ? `${info.lines.toLocaleString()} lines · ${info.size_mb} MB`
+                                   : running ? '⟳ preparing…' : 'not ready';
+        if (badge) badge.textContent = exists ? `${info.lines.toLocaleString()} L` : '';
+      }
+      _dl('sft',      'training-sft',      'dl-sft',      'dl-sft-info',      'dl-sft-info-btn');
+      _dl('dpo',      'training-dpo',      'dl-dpo',      'dl-dpo-info',      'dl-dpo-info-btn');
+      _dl('eval_sft', 'training-eval-sft', 'dl-eval-sft', 'dl-eval-sft-info', 'dl-eval-sft-info-btn');
+      _dl('eval_dpo', 'training-eval-dpo', 'dl-eval-dpo', 'dl-eval-dpo-info', 'dl-eval-dpo-info-btn');
+
+      // ── Partition info bar ─────────────────────────────────────────────
+      const pInf    = document.getElementById('dl-partition-info');
+      if (pInf) {
+        const p       = data.partition || {};
+        const anyRun  = ['training-sft','training-dpo','training-eval-sft','training-eval-dpo'].some(_jobIsRunning);
+        if (Object.values(p).some(v => v > 0))
+          pInf.textContent = `partition: sft=${p.sft||0} essays | dpo=${p.dpo||0} essays | eval-sft=${p.eval_sft||0} essays | eval-dpo=${p.eval_dpo||0} essays`;
+        else if (anyRun)
+          pInf.textContent = '⟳ building partition… (scoring 11 K essays, please wait)';
+        else
+          pInf.textContent = 'partition: not computed yet — run any job to build it';
+      }
+
+    }).catch(()=>{});
+  };
+});
+</script>
+{% endblock %}

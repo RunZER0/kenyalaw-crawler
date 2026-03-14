@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% set active_page = "kenya-law" %}
+{% block title %}Kenya Law{% endblock %}
+
+{% block content %}
+<!-- Page intro -->
+<div class="page-intro">
+  <div class="pi-icon" style="background:linear-gradient(135deg,rgba(91,141,238,.2),rgba(59,130,246,.2))">⚖</div>
+  <div>
+    <div class="pi-title">Kenya Law Crawler</div>
+    <div class="pi-sub">Case law from KenyaLaw.org and statutes from the KLRC — 35 courts supported</div>
+  </div>
+</div>
+
+<!-- Stats row -->
+<div class="stats-grid" style="margin-bottom:20px">
+  <div class="stat-card">
+    <span class="s-icon">⚖</span>
+    <div class="s-label">Total Cases</div>
+    <div class="s-value" id="stat-cases">—</div>
+    <div class="s-sub" id="stat-cases-sub">Loading…</div>
+    <div class="s-progress"><div class="s-progress-bar" id="bar-cases" style="width:0%"></div></div>
+  </div>
+  <div class="stat-card">
+    <span class="s-icon">📜</span>
+    <div class="s-label">Statutes Indexed</div>
+    <div class="s-value" id="stat-statutes">—</div>
+    <div class="s-sub">KLRC statute registry</div>
+  </div>
+  <div class="stat-card">
+    <span class="s-icon">📄</span>
+    <div class="s-label">Statutes with Full Text</div>
+    <div class="s-value" id="stat-texts">—</div>
+    <div class="s-sub">PDFs parsed &amp; stored</div>
+    <div class="s-progress"><div class="s-progress-bar" id="bar-texts" style="width:0%;background:linear-gradient(90deg,var(--green),#10b981)"></div></div>
+  </div>
+  <div class="stat-card">
+    <span class="s-icon">🕐</span>
+    <div class="s-label">Latest Case</div>
+    <div class="s-value" id="stat-latest" style="font-size:13px;line-height:1.45;letter-spacing:0">—</div>
+    <div class="s-sub" id="stat-latest-time"></div>
+  </div>
+</div>
+
+<!-- Two-col: jobs + log -->
+<div class="two-col">
+  <!-- LEFT: Jobs + court table -->
+  <div class="section-gap">
+    <!-- Jobs panel -->
+    <div class="panel">
+      <div class="panel-header"><span class="ph-icon">⚙</span> Jobs</div>
+      <div class="job-list">
+
+        <!-- Setup group -->
+        <div class="job-group-label">Setup</div>
+
+        <div class="job-row" id="row-init-db" onclick="selectJob('init-db')">
+          <div class="j-left">
+            <div class="j-icon">🗄</div>
+            <div class="j-info">
+              <div class="j-name">Init Database</div>
+              <div class="j-desc">Create tables and indexes</div>
+            </div>
+          </div>
+          <div class="j-right">
+            <span class="pill pill-idle" id="pill-init-db">idle</span>
+            <button class="btn btn-primary btn-sm" id="btn-start-init-db" onclick="startJob('init-db',event)">▶ Run</button>
+            <button class="btn btn-danger  btn-sm" id="btn-stop-init-db"  onclick="stopJob('init-db',event)" style="display:none">■ Stop</button>
+          </div>
+        </div>
+
+        <!-- Kenya Law group -->
+        <div class="job-group-label">Kenya Law</div>
+
+        <div class="job-row" id="row-cases-all" onclick="selectJob('cases-all')">
+          <div class="j-left">
+            <div class="j-icon">⚖</div>
+            <div class="j-info">
+              <div class="j-name">Crawl All Cases</div>
+              <div class="j-desc">All 35 courts via KenyaLaw.org</div>
+            </div>
+          </div>
+          <div class="j-right">
+            <span class="pill pill-idle" id="pill-cases-all">idle</span>
+            <button class="btn btn-primary btn-sm" id="btn-start-cases-all" onclick="startJob('cases-all',event)">▶ Run</button>
+            <button class="btn btn-danger  btn-sm" id="btn-stop-cases-all"  onclick="stopJob('cases-all',event)" style="display:none">■ Stop</button>
+          </div>
+        </div>
+
+        <div class="job-row" id="row-statutes" onclick="selectJob('statutes')">
+          <div class="j-left">
+            <div class="j-icon">📜</div>
+            <div class="j-info">
+              <div class="j-name">Crawl Statutes</div>
+              <div class="j-desc">KLRC statute index + PDF texts</div>
+            </div>
+          </div>
+          <div class="j-right">
+            <span class="pill pill-idle" id="pill-statutes">idle</span>
+            <button class="btn btn-primary btn-sm" id="btn-start-statutes" onclick="startJob('statutes',event)">▶ Run</button>
+            <button class="btn btn-danger  btn-sm" id="btn-stop-statutes"  onclick="stopJob('statutes',event)" style="display:none">■ Stop</button>
+          </div>
+        </div>
+
+        <div class="job-row" id="row-all" onclick="selectJob('all')">
+          <div class="j-left">
+            <div class="j-icon">🚀</div>
+            <div class="j-info">
+              <div class="j-name">Run Both</div>
+              <div class="j-desc">Cases + statutes in parallel</div>
+            </div>
+          </div>
+          <div class="j-right">
+            <span class="pill pill-idle" id="pill-all">idle</span>
+            <button class="btn btn-primary btn-sm" id="btn-start-all" onclick="startJob('all',event)">▶ Run</button>
+            <button class="btn btn-danger  btn-sm" id="btn-stop-all"  onclick="stopJob('all',event)" style="display:none">■ Stop</button>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /jobs panel -->
+
+    <!-- Per-court table -->
+    <div class="panel">
+      <div class="panel-header"><span class="ph-icon">🏛</span> Cases by Court</div>
+      <div class="court-scroll">
+        <table class="court-table">
+          <thead>
+            <tr>
+              <th>Court</th>
+              <th>Code</th>
+              <th>Cases</th>
+              <th style="text-align:right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="court-tbody"></tbody>
+        </table>
+      </div>
+    </div><!-- /court table -->
+  </div><!-- /LEFT -->
+
+  <!-- RIGHT: Log panel -->
+  <div class="panel log-wrap">
+    <div class="log-header">
+      <div class="log-header-left">
+        <span class="log-title">Log Output</span>
+        <span class="log-job-tag" id="log-title">select a job</span>
+      </div>
+      <div class="log-controls">
+        <button class="btn btn-ghost btn-sm" id="btn-autoscroll" onclick="toggleAutoscroll()">Scroll ✓</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearLog()">Clear</button>
+      </div>
+    </div>
+    <div class="log-box" id="log-box">
+      <div class="log-empty"><span class="le-icon">⚡</span><p>Select a job to stream its output</p></div>
+    </div>
+  </div><!-- /LOG -->
+</div><!-- /two-col -->
+
+<!-- Court progress chips -->
+<div class="panel mt24">
+  <div class="panel-header"><span class="ph-icon">📊</span> Cases by Court — Distribution</div>
+  <div class="progress-wrap" id="court-progress">
+    <span style="color:var(--text-3);font-size:12px">Waiting for stats…</span>
+  </div>
+</div>
+{% endblock %}

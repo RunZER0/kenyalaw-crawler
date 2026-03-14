@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% set active_page = "home" %}
+{% block title %}Overview{% endblock %}
+
+{% block content %}
+<!-- Page intro -->
+<div class="page-intro">
+  <div class="pi-icon" style="background:linear-gradient(135deg,rgba(91,141,238,.2),rgba(139,92,246,.2))">⚖</div>
+  <div>
+    <div class="pi-title">Lax Crawler — Overview</div>
+    <div class="pi-sub">Kenyan legal dataset pipeline · cases, statutes, academic corpora &amp; training data</div>
+  </div>
+</div>
+
+<!-- Section navigation cards -->
+<div class="section-cards">
+  <a href="/kenya-law" class="section-card kl">
+    <span class="sc-icon">⚖</span>
+    <span class="sc-title">Kenya Law</span>
+    <p class="sc-desc">Crawl case law from KenyaLaw.org and statutes from the Kenya Law Reform Commission.</p>
+    <div class="sc-tags">
+      <span class="sc-tag">Cases</span>
+      <span class="sc-tag">Statutes</span>
+      <span class="sc-tag">35 Courts</span>
+    </div>
+  </a>
+
+  <a href="/corpora" class="section-card corp">
+    <span class="sc-icon">🎓</span>
+    <span class="sc-title">Academic Corpora</span>
+    <p class="sc-desc">Download MICUSP and BAWE academic essay collections for training data generation.</p>
+    <div class="sc-tags">
+      <span class="sc-tag">MICUSP 829</span>
+      <span class="sc-tag">BAWE 2761</span>
+    </div>
+  </a>
+
+  <a href="/training" class="section-card train">
+    <span class="sc-icon">🤖</span>
+    <span class="sc-title">Training Data</span>
+    <p class="sc-desc">Run the SFT + DPO pipeline via DeepSeek API to produce JSONL training datasets.</p>
+    <div class="sc-tags">
+      <span class="sc-tag">SFT</span>
+      <span class="sc-tag">DPO</span>
+      <span class="sc-tag">DeepSeek</span>
+    </div>
+  </a>
+
+  <div class="section-card home" style="cursor:default">
+    <span class="sc-icon">📊</span>
+    <span class="sc-title">System Stats</span>
+    <p class="sc-desc">Real-time overview of all indexed data across every pipeline stage.</p>
+    <div class="sc-tags">
+      <span class="sc-tag">Live</span>
+      <span class="sc-tag">Auto-refresh</span>
+    </div>
+  </div>
+</div>
+
+<!-- Stats — Kenya Law -->
+<div class="job-group-label" style="margin-bottom:12px">⚖ Kenya Law</div>
+<div class="stats-grid" style="margin-bottom:24px">
+  <!-- Cases -->
+  <div class="stat-card">
+    <span class="s-icon">⚖</span>
+    <div class="s-label">Total Cases</div>
+    <div class="s-value" id="stat-cases">—</div>
+    <div class="s-sub" id="stat-cases-sub">Loading…</div>
+    <div class="s-progress"><div class="s-progress-bar" id="bar-cases" style="width:0%"></div></div>
+  </div>
+  <!-- Statutes -->
+  <div class="stat-card">
+    <span class="s-icon">📜</span>
+    <div class="s-label">Statutes Indexed</div>
+    <div class="s-value" id="stat-statutes">—</div>
+    <div class="s-sub">From Kenya Law Reform Commission</div>
+  </div>
+  <!-- Full texts -->
+  <div class="stat-card">
+    <span class="s-icon">📄</span>
+    <div class="s-label">Statutes with Full Text</div>
+    <div class="s-value" id="stat-texts">—</div>
+    <div class="s-sub">PDFs parsed</div>
+    <div class="s-progress"><div class="s-progress-bar" id="bar-texts" style="width:0%;background:linear-gradient(90deg,var(--green),#10b981)"></div></div>
+  </div>
+  <!-- Latest -->
+  <div class="stat-card">
+    <span class="s-icon">🕐</span>
+    <div class="s-label">Latest Case</div>
+    <div class="s-value" id="stat-latest" style="font-size:14px;line-height:1.4;letter-spacing:0">—</div>
+    <div class="s-sub" id="stat-latest-time"></div>
+  </div>
+</div>
+
+<!-- Stats — Academic Corpora -->
+<div class="job-group-label" style="margin-bottom:12px">🎓 Academic Corpora</div>
+<div class="stats-grid cols-2" style="margin-bottom:24px">
+  <!-- MICUSP -->
+  <div class="stat-card" style="--accent-lo:rgba(167,139,250,.12)">
+    <span class="s-icon">🎓</span>
+    <div class="s-label">MICUSP PDFs</div>
+    <div class="s-value" id="stat-micusp">—</div>
+    <div class="s-sub">of 829 total</div>
+    <div class="s-progress"><div class="s-progress-bar" id="bar-micusp" style="width:0%;background:linear-gradient(90deg,var(--purple),#8b5cf6)"></div></div>
+  </div>
+  <!-- BAWE -->
+  <div class="stat-card" style="--accent-lo:rgba(167,139,250,.12)">
+    <span class="s-icon">📚</span>
+    <div class="s-label">BAWE PDFs</div>
+    <div class="s-value" id="stat-bawe">—</div>
+    <div class="s-sub">of 2,761 total</div>
+    <div class="s-progress"><div class="s-progress-bar" id="bar-bawe" style="width:0%;background:linear-gradient(90deg,var(--purple),#8b5cf6)"></div></div>
+  </div>
+</div>
+
+<!-- Stats — Training Data -->
+<div class="job-group-label" style="margin-bottom:12px">🤖 Training Data</div>
+<div class="stats-grid cols-2" style="margin-bottom:8px">
+  <!-- SFT -->
+  <div class="stat-card" style="--accent-lo:rgba(244,114,182,.12)">
+    <span class="s-icon">🧠</span>
+    <div class="s-label">SFT Examples</div>
+    <div class="s-value" id="stat-sft">—</div>
+    <div class="s-sub">Supervised fine-tuning pairs</div>
+    <div class="s-progress"><div class="s-progress-bar" id="bar-sft" style="width:0%;background:linear-gradient(90deg,var(--pink),#ec4899)"></div></div>
+  </div>
+  <!-- DPO -->
+  <div class="stat-card" style="--accent-lo:rgba(244,114,182,.12)">
+    <span class="s-icon">⚡</span>
+    <div class="s-label">DPO Pairs</div>
+    <div class="s-value" id="stat-dpo">—</div>
+    <div class="s-sub">Direct preference optimisation</div>
+    <div class="s-progress"><div class="s-progress-bar" id="bar-dpo" style="width:0%;background:linear-gradient(90deg,var(--pink),#ec4899)"></div></div>
+  </div>
+</div>
+{% endblock %}

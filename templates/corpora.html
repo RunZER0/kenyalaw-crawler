@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% set active_page = "corpora" %}
+{% block title %}Academic Corpora{% endblock %}
+
+{% block content %}
+<!-- Page intro -->
+<div class="page-intro">
+  <div class="pi-icon" style="background:linear-gradient(135deg,rgba(167,139,250,.2),rgba(139,92,246,.2))">🎓</div>
+  <div>
+    <div class="pi-title">Academic Corpora</div>
+    <div class="pi-sub">Download MICUSP (829 PDFs) and BAWE (2,761 PDFs) essay collections</div>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid cols-2" style="margin-bottom:20px">
+  <div class="stat-card" style="--accent-lo:rgba(167,139,250,.12)">
+    <span class="s-icon">🎓</span>
+    <div class="s-label">MICUSP PDFs</div>
+    <div class="s-value" id="stat-micusp">—</div>
+    <div class="s-sub">Michigan Corpus of Upper-level Student Papers · <strong style="color:var(--text-2)">829 total</strong></div>
+    <div class="s-progress">
+      <div class="s-progress-bar" id="bar-micusp" style="width:0%;background:linear-gradient(90deg,var(--purple),#8b5cf6)"></div>
+    </div>
+  </div>
+  <div class="stat-card" style="--accent-lo:rgba(167,139,250,.12)">
+    <span class="s-icon">📚</span>
+    <div class="s-label">BAWE PDFs</div>
+    <div class="s-value" id="stat-bawe">—</div>
+    <div class="s-sub">British Academic Written English corpus · <strong style="color:var(--text-2)">2,761 total</strong></div>
+    <div class="s-progress">
+      <div class="s-progress-bar" id="bar-bawe" style="width:0%;background:linear-gradient(90deg,var(--purple),#8b5cf6)"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Two-col: jobs + log -->
+<div class="two-col">
+  <!-- LEFT -->
+  <div class="panel">
+    <div class="panel-header"><span class="ph-icon">⬇</span> Download Jobs</div>
+    <div class="job-list">
+
+      <div class="job-group-label">Academic Corpora</div>
+
+      <div class="job-row" id="row-micusp" onclick="selectJob('micusp')">
+        <div class="j-left">
+          <div class="j-icon">🎓</div>
+          <div class="j-info">
+            <div class="j-name">Download MICUSP</div>
+            <div class="j-desc">829 academic PDFs · University of Michigan</div>
+          </div>
+        </div>
+        <div class="j-right">
+          <span class="pill pill-idle" id="pill-micusp">idle</span>
+          <button class="btn btn-primary btn-sm" id="btn-start-micusp" onclick="startJob('micusp',event)">▶ Download</button>
+          <button class="btn btn-danger  btn-sm" id="btn-stop-micusp"  onclick="stopJob('micusp',event)" style="display:none">■ Stop</button>
+        </div>
+      </div>
+
+      <div class="job-row" id="row-bawe" onclick="selectJob('bawe')">
+        <div class="j-left">
+          <div class="j-icon">📚</div>
+          <div class="j-info">
+            <div class="j-name">Download BAWE</div>
+            <div class="j-desc">2,761 academic PDFs · British English corpus</div>
+          </div>
+        </div>
+        <div class="j-right">
+          <span class="pill pill-idle" id="pill-bawe">idle</span>
+          <button class="btn btn-primary btn-sm" id="btn-start-bawe" onclick="startJob('bawe',event)">▶ Download</button>
+          <button class="btn btn-danger  btn-sm" id="btn-stop-bawe"  onclick="stopJob('bawe',event)" style="display:none">■ Stop</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RIGHT: Log -->
+  <div class="panel log-wrap">
+    <div class="log-header">
+      <div class="log-header-left">
+        <span class="log-title">Log Output</span>
+        <span class="log-job-tag" id="log-title">select a job</span>
+      </div>
+      <div class="log-controls">
+        <button class="btn btn-ghost btn-sm" id="btn-autoscroll" onclick="toggleAutoscroll()">Scroll ✓</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearLog()">Clear</button>
+      </div>
+    </div>
+    <div class="log-box" id="log-box">
+      <div class="log-empty"><span class="le-icon">⚡</span><p>Select MICUSP or BAWE to stream logs</p></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

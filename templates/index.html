@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Lax Crawler · by RunZer0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:        #08090d;
+    --surface:   #0f1117;
+    --card:      #13161f;
+    --card-hover:#181c28;
+    --border:    #1e2235;
+    --border-hi: #2a3050;
+    --accent:    #5b8dee;
+    --accent-lo: rgba(91,141,238,.12);
+    --accent-glow: rgba(91,141,238,.25);
+    --green:     #34d399;
+    --green-lo:  rgba(52,211,153,.12);
+    --red:       #f87171;
+    --red-lo:    rgba(248,113,113,.12);
+    --amber:     #fbbf24;
+    --amber-lo:  rgba(251,191,36,.12);
+    --text:      #e2e8f0;
+    --text-2:    #94a3b8;
+    --text-3:    #475569;
+    --log-bg:    #050609;
+    --log-green: #4ade80;
+    --log-amber: #fbbf24;
+    --log-red:   #f87171;
+    --log-dim:   #3b4560;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ─── Scrollbar ─────────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #374263; }
+
+  /* ─── Animations ─────────────────────────────────────────────────── */
+  @keyframes spin    { to { transform: rotate(360deg); } }
+  @keyframes pulse   { 0%,100%{opacity:1} 50%{opacity:.4} }
+  @keyframes fadein  { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+  @keyframes shimmer {
+    0%   { background-position: -400px 0; }
+    100% { background-position:  400px 0; }
+  }
+
+  /* ─── Header ─────────────────────────────────────────────────────── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(8,9,13,.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-logo {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--accent), #8b5cf6);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  header h1 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.2px;
+  }
+  header h1 em { color: var(--text-2); font-style: normal; font-weight: 400; }
+  header h1 em strong { color: var(--accent); font-weight: 600; letter-spacing: -0.1px; }
+  .divider-v { width: 1px; height: 18px; background: var(--border-hi); }
+
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .conn-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid transparent;
+    transition: all .2s;
+  }
+  .conn-badge .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .conn-badge.ok  { background: var(--green-lo);  border-color: rgba(52,211,153,.2);  color: var(--green); }
+  .conn-badge.ok  .dot { background: var(--green); animation: pulse 2s infinite; }
+  .conn-badge.err { background: var(--red-lo);    border-color: rgba(248,113,113,.2); color: var(--red);   }
+  .conn-badge.err .dot { background: var(--red); }
+
+  /* ─── Main layout ────────────────────────────────────────────────── */
+  main { padding: 24px 32px 40px; max-width: 1440px; margin: 0 auto; }
+
+  /* ─── Stats grid ─────────────────────────────────────────────────── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  @media(max-width: 1300px) { .stats-grid { grid-template-columns: repeat(4,1fr); } }
+  @media(max-width: 900px)  { .stats-grid { grid-template-columns: repeat(2,1fr); } }
+  @media(max-width: 600px)  { .stats-grid { grid-template-columns: 1fr; } }
+
+  /* ─── API key bar ─────────────────────────────────────────────────── */
+  .api-key-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin-bottom: 16px;
+  }
+  .api-key-bar label {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+  .api-key-bar .key-icon { font-size: 14px; opacity: .7; }
+  .api-key-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border-hi);
+    border-radius: 7px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text);
+    outline: none;
+    transition: border-color .15s;
+  }
+  .api-key-input:focus { border-color: var(--accent); }
+  .api-key-input::placeholder { color: var(--text-3); }
+
+  /* ─── Download bar (below Training Data job row) ──────────────────── */
+  .download-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px 10px 44px;
+    background: rgba(91,141,238,.04);
+    border-top: 1px solid var(--border);
+  }
+  .download-bar .dl-label {
+    font-size: 11px;
+    color: var(--text-3);
+    font-weight: 500;
+    letter-spacing: .3px;
+    flex-shrink: 0;
+  }
+  .btn-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border-radius: 6px;
+    border: 1px solid var(--border-hi);
+    background: var(--surface);
+    color: var(--text-2);
+    cursor: pointer;
+    text-decoration: none;
+    transition: all .15s;
+  }
+  .btn-download:hover:not([disabled]):not(.dl-disabled) {
+    background: var(--card-hover);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn-download.dl-disabled, .btn-download[disabled] {
+    opacity: .35;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  .dl-badge {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-3);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .stat-card {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    overflow: hidden;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 0% 0%, var(--accent-lo) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .stat-card:hover { border-color: var(--border-hi); box-shadow: 0 4px 24px rgba(0,0,0,.4); }
+  .stat-card .s-icon {
+    font-size: 18px;
+    margin-bottom: 14px;
+    display: block;
+    opacity: .7;
+  }
+  .stat-card .s-label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 6px;
+  }
+  .stat-card .s-value {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .stat-card .s-sub {
+    font-size: 11.5px;
+    color: var(--text-2);
+    margin-top: 6px;
+  }
+  .stat-card .s-progress {
+    margin-top: 12px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .stat-card .s-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #8b5cf6);
+    border-radius: 2px;
+    transition: width .5s ease;
+  }
+
+  /* skeleton loading shimmer */
+  .skeleton {
+    background: linear-gradient(90deg, var(--border) 25%, var(--border-hi) 50%, var(--border) 75%);
+    background-size: 800px 100%;
+    animation: shimmer 1.5s infinite linear;
+    border-radius: 4px;
+    color: transparent !important;
+    user-select: none;
+  }
+
+  /* ─── Two-col layout ─────────────────────────────────────────────── */
+  .two-col { display: grid; grid-template-columns: 400px 1fr; gap: 16px; }
+  @media(max-width: 960px)  { .two-col { grid-template-columns: 1fr; } }
+
+  /* ─── Panel ─────────────────────────────────────────────────────── */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .7px;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  .panel-header .ph-icon { opacity: .6; }
+
+  /* ─── Buttons ────────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 13px;
+    border: none;
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .12s, transform .1s, box-shadow .12s;
+    white-space: nowrap;
+  }
+  .btn:hover   { opacity: .9; }
+  .btn:active  { transform: scale(.96); }
+  .btn:disabled { opacity: .3; cursor: not-allowed; pointer-events: none; }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 1px 8px var(--accent-glow);
+  }
+  .btn-primary:hover { box-shadow: 0 2px 14px var(--accent-glow); }
+  .btn-danger  { background: var(--red-lo); color: var(--red); border: 1px solid rgba(248,113,113,.2); }
+  .btn-ghost   { background: var(--border); color: var(--text-2); }
+  .btn-ghost:hover { background: var(--border-hi); color: var(--text); }
+  .btn-sm      { padding: 5px 10px; font-size: 11.5px; border-radius: 6px; }
+  .btn-icon    { padding: 5px 8px; }
+
+  /* ─── Job list ────────────────────────────────────────────────────── */
+  .job-list { padding: 10px; display: flex; flex-direction: column; gap: 5px; }
+
+  .job-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 11px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+    animation: fadein .2s ease;
+  }
+  .job-row:hover         { background: var(--card-hover); border-color: var(--border-hi); }
+  .job-row.active        { border-color: var(--accent); background: rgba(91,141,238,.04); }
+  .job-row.active .j-name { color: var(--accent); }
+
+  .j-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .j-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: background .2s;
+  }
+  .job-row.active .j-icon { background: var(--accent-lo); }
+  .j-info { min-width: 0; }
+  .j-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .j-desc { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+
+  .j-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  /* running indicator ring on j-icon */
+  .job-row.running-row .j-icon {
+    background: var(--accent-lo);
+    box-shadow: 0 0 0 2px var(--accent-glow);
+    animation: pulse 2s infinite;
+  }
+
+  /* ─── Job group headers ─────────────────────────────────────────── */
+  .job-group-label {
+    padding: 8px 14px 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .9px;
+    text-transform: uppercase;
+    color: var(--text-3);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .job-group-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── Pills ──────────────────────────────────────────────────────── */
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    white-space: nowrap;
+  }
+  .pill::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .pill-idle    { background: rgba(71,85,105,.2);  color: var(--text-3); }
+  .pill-idle::before { display: none; }
+  .pill-running { background: var(--accent-lo);  color: var(--accent); }
+  .pill-running::before { animation: pulse 1s infinite; }
+  .pill-done    { background: var(--green-lo);   color: var(--green); }
+  .pill-error   { background: var(--red-lo);     color: var(--red); }
+  .pill-stopped { background: var(--amber-lo);   color: var(--amber); }
+
+  /* ─── Log panel ──────────────────────────────────────────────────── */
+  .log-wrap { display: flex; flex-direction: column; height: 100%; }
+  .log-header {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .log-header-left { display: flex; align-items: center; gap: 8px; }
+  .log-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .log-job-tag {
+    font-size: 11px;
+    padding: 2px 7px;
+    background: var(--accent-lo);
+    color: var(--accent);
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .log-controls { display: flex; align-items: center; gap: 6px; }
+
+  .log-box {
+    background: var(--log-bg);
+    font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+    font-size: 11.5px;
+    line-height: 1.75;
+    padding: 16px 18px;
+    flex: 1;
+    min-height: 520px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .log-empty {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; min-height: 240px;
+    color: var(--text-3);
+    gap: 8px;
+    font-family: 'Inter', sans-serif;
+  }
+  .log-empty .le-icon { font-size: 28px; opacity: .4; }
+  .log-empty p { font-size: 12px; }
+
+  /* log line coloring */
+  .le  { color: var(--log-red); }
+  .lw  { color: var(--log-amber); }
+  .lok { color: var(--log-green); }
+  .li  { color: #c8d3e8; }
+  .ld  { color: var(--log-dim); }
+
+  /* prompt prefix */
+  .li::before { content: '›  '; color: var(--log-dim); }
+  .lok::before { content: '✓  '; color: var(--log-green); opacity: .6; }
+  .le::before  { content: '✗  '; color: var(--log-red); opacity: .6; }
+  .lw::before  { content: '⚠  '; color: var(--log-amber); opacity: .6; }
+  .ld::before  { content: '·  '; color: var(--log-dim); }
+
+  /* ─── Court table ─────────────────────────────────────────────────── */
+  .court-scroll { max-height: 380px; overflow-y: auto; }
+  .court-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .court-table th {
+    position: sticky; top: 0;
+    background: var(--card);
+    color: var(--text-3);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .court-table td { padding: 7px 14px; border-bottom: 1px solid rgba(30,34,53,.6); color: var(--text-2); vertical-align: middle; }
+  .court-table tr:last-child td { border-bottom: none; }
+  .court-table tbody tr:hover td { background: var(--card-hover); color: var(--text); }
+  .court-table .ct-name { color: var(--text); font-weight: 500; }
+  .court-table .ct-code { font-family: 'JetBrains Mono', monospace; color: var(--text-3); font-size: 11px; }
+  .court-table .ct-count { font-variant-numeric: tabular-nums; }
+
+  /* ─── Court progress grid ─────────────────────────────────────────── */
+  .progress-wrap { padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .cp-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 13px;
+    min-width: 148px;
+    transition: border-color .15s;
+  }
+  .cp-chip:hover { border-color: var(--border-hi); }
+  .cp-code  { font-size: 10px; font-weight: 600; letter-spacing: .5px; color: var(--text-3); text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+  .cp-count { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: -0.5px; margin: 3px 0; }
+  .cp-bar   { height: 2px; background: var(--border); border-radius: 2px; }
+  .cp-fill  { height: 100%; background: linear-gradient(90deg, var(--accent), #8b5cf6); border-radius: 2px; transition: width .5s ease; }
+
+  /* ─── Misc ────────────────────────────────────────────────────────── */
+  .mt16 { margin-top: 16px; }
+  .section-gap { display: flex; flex-direction: column; gap: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="header-logo">⚖</div>
+    <div class="divider-v"></div>
+    <h1>Lax Crawler <em>/ by <strong>RunZer0</strong></em></h1>
+  </div>
+  <div class="header-right">
+    <span id="conn-badge" class="conn-badge err">
+      <span class="dot"></span>Checking…
+    </span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <span class="s-icon">⚡</span>
+      <div class="s-label">Cases Indexed</div>
+      <div class="s-value" id="stat-cases">—</div>
+      <div class="s-sub" id="stat-cases-sub">of ~312,000 on Kenya Law</div>
+      <div class="s-progress"><div class="s-progress-bar" id="bar-cases" style="width:0%"></div></div>
+    </div>
+    <div class="stat-card">
+      <span class="s-icon">📜</span>
+      <div class="s-label">Statutes Indexed</div>
+      <div class="s-value" id="stat-statutes">—</div>
+      <div class="s-sub" id="stat-statutes-sub">Acts &amp; subsidiary legislation</div>
+    </div>
+    <div class="stat-card">
+      <span class="s-icon">📄</span>
+      <div class="s-label">Full Texts</div>
+      <div class="s-value" id="stat-texts">—</div>
+      <div class="s-sub">statute full texts in DB</div>
+      <div class="s-progress"><div class="s-progress-bar" id="bar-texts" style="width:0%;background:linear-gradient(90deg,#34d399,#059669)"></div></div>
+    </div>
+    <div class="stat-card">
+      <span class="s-icon">🕐</span>
+      <div class="s-label">Latest Scraped</div>
+      <div class="s-value" style="font-size:14px;letter-spacing:0;line-height:1.3;margin-top:4px" id="stat-latest">—</div>
+      <div class="s-sub" id="stat-latest-time"></div>
+    </div>
+    <div class="stat-card">
+      <span class="s-icon">🎓</span>
+      <div class="s-label">MICUSP PDFs</div>
+      <div class="s-value" id="stat-micusp">—</div>
+      <div class="s-sub">of 829 on disk</div>
+      <div class="s-progress"><div class="s-progress-bar" id="bar-micusp" style="width:0%;background:linear-gradient(90deg,#a78bfa,#8b5cf6)"></div></div>
+    </div>
+    <div class="stat-card">
+      <span class="s-icon">📝</span>
+      <div class="s-label">BAWE PDFs</div>
+      <div class="s-value" id="stat-bawe">—</div>
+      <div class="s-sub">of 2,761 on disk</div>
+      <div class="s-progress"><div class="s-progress-bar" id="bar-bawe" style="width:0%;background:linear-gradient(90deg,#f59e0b,#d97706)"></div></div>
+    </div>
+    <div class="stat-card">
+      <span class="s-icon">🤖</span>
+      <div class="s-label">SFT Examples</div>
+      <div class="s-value" id="stat-sft">—</div>
+      <div class="s-sub">lines in sft_data.jsonl</div>
+      <div class="s-progress"><div class="s-progress-bar" id="bar-sft" style="width:0%;background:linear-gradient(90deg,#34d399,#059669)"></div></div>
+    </div>
+    <div class="stat-card">
+      <span class="s-icon">⚖</span>
+      <div class="s-label">DPO Pairs</div>
+      <div class="s-value" id="stat-dpo">—</div>
+      <div class="s-sub">lines in dpo_data.jsonl</div>
+      <div class="s-progress"><div class="s-progress-bar" id="bar-dpo" style="width:0%;background:linear-gradient(90deg,#f472b6,#db2777)"></div></div>
+    </div>
+  </div>
+
+  <!-- API Keys -->
+  <div class="api-key-bar">
+    <span class="key-icon">🔑</span>
+    <label>DeepSeek API Key</label>
+    <input type="password" id="deepseek-key" class="api-key-input"
+           placeholder="sk-…  (used only for Prepare Training Data job)"
+           oninput="localStorage.setItem('deepseek_key', this.value)" />
+  </div>
+
+  <div class="two-col">
+
+    <!-- Left: Controls -->
+    <div class="section-gap">
+
+      <!-- Quick Actions -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="ph-icon">⚡</span> Jobs
+        </div>
+        <div class="job-list">
+
+          <!-- Setup -->
+          <div class="job-group-label">Setup</div>
+
+          <div class="job-row" id="row-init-db" onclick="selectJob('init-db')">
+            <div class="j-left">
+              <div class="j-icon">🗄</div>
+              <div class="j-info">
+                <div class="j-name">Initialise Database</div>
+                <div class="j-desc">Create tables — run once on first setup</div>
+              </div>
+            </div>
+            <div class="j-right">
+              <span class="pill pill-idle" id="pill-init-db">idle</span>
+              <button class="btn btn-primary btn-sm" id="btn-start-init-db" onclick="startJob('init-db',event)">▶ Run</button>
+              <button class="btn btn-danger btn-sm" id="btn-stop-init-db" onclick="stopJob('init-db',event)" style="display:none">■ Stop</button>
+            </div>
+          </div>
+
+          <!-- Kenya Law -->
+          <div class="job-group-label">Kenya Law</div>
+
+          <div class="job-row" id="row-cases-all" onclick="selectJob('cases-all')">
+            <div class="j-left">
+              <div class="j-icon">⚖</div>
+              <div class="j-info">
+                <div class="j-name">Crawl Cases</div>
+                <div class="j-desc">All courts · ~312,000 judgements · resumable</div>
+              </div>
+            </div>
+            <div class="j-right">
+              <span class="pill pill-idle" id="pill-cases-all">idle</span>
+              <button class="btn btn-primary btn-sm" id="btn-start-cases-all" onclick="startJob('cases-all',event)">▶ Start</button>
+              <button class="btn btn-danger btn-sm" id="btn-stop-cases-all" onclick="stopJob('cases-all',event)" style="display:none">■ Stop</button>
+            </div>
+          </div>
+
+          <div class="job-row" id="row-statutes" onclick="selectJob('statutes')">
+            <div class="j-left">
+              <div class="j-icon">📜</div>
+              <div class="j-info">
+                <div class="j-name">Crawl Statutes</div>
+                <div class="j-desc">All Acts in Force with full text</div>
+              </div>
+            </div>
+            <div class="j-right">
+              <span class="pill pill-idle" id="pill-statutes">idle</span>
+              <button class="btn btn-primary btn-sm" id="btn-start-statutes" onclick="startJob('statutes',event)">▶ Start</button>
+              <button class="btn btn-danger btn-sm" id="btn-stop-statutes" onclick="stopJob('statutes',event)" style="display:none">■ Stop</button>
+            </div>
+          </div>
+
+          <div class="job-row" id="row-all" onclick="selectJob('all')">
+            <div class="j-left">
+              <div class="j-icon">🚀</div>
+              <div class="j-info">
+                <div class="j-name">Run Both</div>
+                <div class="j-desc">Cases + statutes in sequence</div>
+              </div>
+            </div>
+            <div class="j-right">
+              <span class="pill pill-idle" id="pill-all">idle</span>
+              <button class="btn btn-primary btn-sm" id="btn-start-all" onclick="startJob('all',event)">▶ Start</button>
+              <button class="btn btn-danger btn-sm" id="btn-stop-all" onclick="stopJob('all',event)" style="display:none">■ Stop</button>
+            </div>
+          </div>
+
+          <!-- Academic Corpora -->
+          <div class="job-group-label">Academic Corpora</div>
+
+          <div class="job-row" id="row-micusp" onclick="selectJob('micusp')">
+            <div class="j-left">
+              <div class="j-icon">🎓</div>
+              <div class="j-info">
+                <div class="j-name">Download MICUSP</div>
+                <div class="j-desc">829 US academic PDFs → Desktop  (skips existing)</div>
+              </div>
+            </div>
+            <div class="j-right">
+              <span class="pill pill-idle" id="pill-micusp">idle</span>
+              <button class="btn btn-primary btn-sm" id="btn-start-micusp" onclick="startJob('micusp',event)">▶ Start</button>
+              <button class="btn btn-danger btn-sm" id="btn-stop-micusp" onclick="stopJob('micusp',event)" style="display:none">■ Stop</button>
+            </div>
+          </div>
+
+          <div class="job-row" id="row-bawe" onclick="selectJob('bawe')">
+            <div class="j-left">
+              <div class="j-icon">📝</div>
+              <div class="j-info">
+                <div class="j-name">Download BAWE</div>
+                <div class="j-desc">2,761 UK academic essays · XML → PDF</div>
+              </div>
+            </div>
+            <div class="j-right">
+              <span class="pill pill-idle" id="pill-bawe">idle</span>
+              <button class="btn btn-primary btn-sm" id="btn-start-bawe" onclick="startJob('bawe',event)">▶ Start</button>
+              <button class="btn btn-danger btn-sm" id="btn-stop-bawe" onclick="stopJob('bawe',event)" style="display:none">■ Stop</button>
+            </div>
+          </div>
+
+          <!-- Training Data -->
+          <div class="job-group-label">Training Data</div>
+
+          <div class="job-row" id="row-training-data" onclick="selectJob('training-data')">
+            <div class="j-left">
+              <div class="j-icon">🤖</div>
+              <div class="j-info">
+                <div class="j-name">Prepare Training Data</div>
+                <div class="j-desc">MICUSP + BAWE → SFT &amp; DPO JSONL via DeepSeek · resumable</div>
+              </div>
+            </div>
+            <div class="j-right">
+              <span class="pill pill-idle" id="pill-training-data">idle</span>
+              <button class="btn btn-primary btn-sm" id="btn-start-training-data" onclick="startTrainingJob(event)">▶ Start</button>
+              <button class="btn btn-danger btn-sm" id="btn-stop-training-data" onclick="stopJob('training-data',event)" style="display:none">■ Stop</button>
+            </div>
+          </div>
+
+          <!-- Download bar — always visible, buttons enabled when files exist -->
+          <div class="download-bar">
+            <span class="dl-label">⬇ Download:</span>
+            <a id="dl-sft" class="btn-download dl-disabled"
+               href="/api/download/sft" onclick="return checkDownload('dl-sft',event)">
+              📄 SFT JSONL <span class="dl-badge" id="dl-sft-info">—</span>
+            </a>
+            <a id="dl-dpo" class="btn-download dl-disabled"
+               href="/api/download/dpo" onclick="return checkDownload('dl-dpo',event)">
+              ⚖ DPO JSONL <span class="dl-badge" id="dl-dpo-info">—</span>
+            </a>
+            <span class="dl-badge" id="dl-checkpoint-info" style="margin-left:4px"></span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Per-court -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="ph-icon">🏛</span> Crawl by Court
+        </div>
+        <div class="court-scroll">
+          <table class="court-table">
+            <thead>
+              <tr>
+                <th>Court</th>
+                <th>Code</th>
+                <th>Cases</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="court-tbody">
+              <tr><td colspan="4" style="color:var(--text-3);text-align:center;padding:20px">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right: Log -->
+    <div class="panel log-wrap">
+      <div class="log-header">
+        <div class="log-header-left">
+          <span class="log-title">Output</span>
+          <span class="log-job-tag" id="log-title">—</span>
+        </div>
+        <div class="log-controls">
+          <span id="log-status"></span>
+          <button class="btn btn-ghost btn-sm" onclick="clearLog()">Clear</button>
+          <button class="btn btn-ghost btn-sm" id="btn-autoscroll" onclick="toggleAutoscroll()">Scroll ✓</button>
+        </div>
+      </div>
+      <div class="log-box" id="log-box">
+        <div class="log-empty">
+          <span class="le-icon">⚡</span>
+          <p>Select a job and press Start to see output</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Cases by court progress -->
+  <div class="panel mt16">
+    <div class="panel-header">
+      <span class="ph-icon">📊</span> Cases by Court
+    </div>
+    <div class="progress-wrap" id="court-progress">
+      <span style="color:var(--text-3);font-size:12px">Loading…</span>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+const COURTS = [
+  // Superior Courts
+  {code:"KESC",     name:"Supreme Court",                          class:"Superior Courts"},
+  {code:"KECA",     name:"Court of Appeal",                        class:"Superior Courts"},
+  {code:"KEHC",     name:"High Court",                             class:"Superior Courts"},
+  {code:"KEELRC",   name:"Employment & Labour Court",              class:"Superior Courts"},
+  {code:"KEELC",    name:"Environment & Land Court",               class:"Superior Courts"},
+  {code:"KEIC",     name:"Industrial Court",                       class:"Superior Courts"},
+  // Subordinate
+  {code:"KEMC",     name:"Magistrate Court",                       class:"Subordinate Courts"},
+  {code:"KEKC",     name:"Kadhis Court",                           class:"Subordinate Courts"},
+  {code:"SCC",      name:"Small Claims Court",                     class:"Subordinate Courts"},
+  // Civil & Human Rights Tribunals
+  {code:"KECMAT",   name:"Communication & Multimedia Appeals",     class:"Tribunals"},
+  {code:"KEEAT",    name:"Education Appeals Tribunal",             class:"Tribunals"},
+  {code:"KEHAT",    name:"HIV and AIDS Tribunal",                  class:"Tribunals"},
+  {code:"KELEAT",   name:"Legal Education Appeals Tribunal",       class:"Tribunals"},
+  {code:"KEPPDT",   name:"Political Parties Disputes Tribunal",    class:"Tribunals"},
+  {code:"KESDT",    name:"Sports Disputes Tribunal",               class:"Tribunals"},
+  {code:"KESCAT",   name:"State Corporations Appeals Tribunal",    class:"Tribunals"},
+  // Commercial Tribunals
+  {code:"KECMT",    name:"Capital Markets Tribunal",               class:"Tribunals"},
+  {code:"KECT",     name:"Competition Tribunal",                   class:"Tribunals"},
+  {code:"KECPT",    name:"Cooperative Tribunal",                   class:"Tribunals"},
+  {code:"KEIAT",    name:"Insurance Appeals Tribunal",             class:"Tribunals"},
+  {code:"KEMSET",   name:"Micro & Small Enterprises Tribunal",     class:"Tribunals"},
+  {code:"KENCCART", name:"Civil Aviation Review Tribunal",         class:"Tribunals"},
+  {code:"KEST",     name:"Standards Tribunal",                    class:"Tribunals"},
+  {code:"KETAT",    name:"Tax Appeal Tribunal",                    class:"Tribunals"},
+  {code:"KETLABT",  name:"Transport Licensing Appeals Board",      class:"Tribunals"},
+  // Environment & Land Tribunals
+  {code:"KEBPRT",   name:"Business Premises Rent Tribunal",        class:"Tribunals"},
+  {code:"KEET",     name:"Energy & Petroleum Tribunal",            class:"Tribunals"},
+  {code:"KELAT",    name:"Land Acquisition Tribunal",              class:"Tribunals"},
+  {code:"KENET",    name:"National Environment Tribunal",          class:"Tribunals"},
+  {code:"KERRT",    name:"Rent Restriction Tribunal",              class:"Tribunals"},
+  {code:"WAT",      name:"Water Appeals Tribunal",                 class:"Tribunals"},
+  // Intellectual Property
+  {code:"CPT",      name:"Copyright Tribunal",                     class:"Tribunals"},
+  {code:"KEIPT",    name:"Industrial Property Tribunal",           class:"Tribunals"},
+  // International
+  {code:"AfCHPR",   name:"African Court on H. & P. Rights",        class:"International"},
+  {code:"CT",       name:"Continental Court",                       class:"International"},
+];
+
+let activeJob = null;
+let activeSSE = null;
+let autoscroll = true;
+let statsInterval = null;
+let jobsInterval = null;
+
+// ── Init ───────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  // Restore saved DeepSeek key
+  const savedKey = localStorage.getItem('deepseek_key');
+  if (savedKey) {
+    const inp = document.getElementById('deepseek-key');
+    if (inp) inp.value = savedKey;
+  }
+  buildCourtTable();
+  refreshStats();
+  refreshJobs();
+  refreshTrainingStatus();
+  statsInterval = setInterval(refreshStats, 2000);
+  jobsInterval  = setInterval(refreshJobs,  3000);
+  setInterval(refreshTrainingStatus, 4000);
+});
+
+// ── Court table ────────────────────────────────────────────────────────────
+function buildCourtTable() {
+  const tbody = document.getElementById('court-tbody');
+  tbody.innerHTML = COURTS.map(c => `
+    <tr>
+      <td class="ct-name">${c.name}</td>
+      <td class="ct-code">${c.code}</td>
+      <td class="ct-count" id="cc-${c.code}">—</td>
+      <td style="text-align:right">
+        <button class="btn btn-primary btn-sm btn-icon" id="btn-start-court-${c.code}" onclick="startCourtJob('${c.code}',event)" title="Start">▶</button>
+        <button class="btn btn-danger btn-sm btn-icon" id="btn-stop-court-${c.code}" onclick="stopJob('court-${c.code}',event)" style="display:none" title="Stop">■</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// ── Stats ───────────────────────────────────────────────────────────────────
+function refreshStats() {
+  fetch('/api/stats')
+    .then(r => r.json())
+    .then(data => {
+      const badge = document.getElementById('conn-badge');
+      if (data.error) {
+        badge.innerHTML = '<span class="dot"></span>DB Error';
+        badge.className = 'conn-badge err';
+        document.getElementById('stat-cases').textContent = 'ERR';
+        return;
+      }
+      badge.innerHTML = '<span class="dot"></span>Connected';
+      badge.className = 'conn-badge ok';
+
+      const TARGET = 312000;
+      const total = data.total_cases;
+      const pct = (total / TARGET * 100).toFixed(1);
+      const rateText = data.cases_last_minute > 0
+        ? ` · +${data.cases_last_minute}/min` : '';
+
+      document.getElementById('stat-cases').textContent = total.toLocaleString();
+      document.getElementById('stat-cases-sub').textContent =
+        `${pct}% of ~312,000${rateText}`;
+      document.getElementById('stat-statutes').textContent = data.total_statutes.toLocaleString();
+      document.getElementById('stat-texts').textContent = data.statutes_with_text.toLocaleString();
+
+      // progress bars
+      const barCases = document.getElementById('bar-cases');
+      if (barCases) barCases.style.width = Math.min(parseFloat(pct), 100) + '%';
+      const barTexts = document.getElementById('bar-texts');
+      if (barTexts && data.total_statutes > 0) {
+        barTexts.style.width = Math.min((data.statutes_with_text / data.total_statutes) * 100, 100) + '%';
+      }
+
+      if (data.latest_case) {
+        const title = data.latest_case.title;
+        document.getElementById('stat-latest').textContent = title.length > 40 ? title.slice(0,40)+'…' : title;
+        document.getElementById('stat-latest-time').textContent = data.latest_case.at;
+      }
+
+      // disk stats — MICUSP
+      const micusp = data.micusp_pdfs ?? 0;
+      document.getElementById('stat-micusp').textContent = micusp.toLocaleString();
+      const barMicusp = document.getElementById('bar-micusp');
+      if (barMicusp) barMicusp.style.width = Math.min(micusp / 829 * 100, 100) + '%';
+
+      // disk stats — BAWE
+      const bawe = data.bawe_pdfs ?? 0;
+      document.getElementById('stat-bawe').textContent = bawe.toLocaleString();
+      const barBawe = document.getElementById('bar-bawe');
+      if (barBawe) barBawe.style.width = Math.min(bawe / 2761 * 100, 100) + '%';
+
+      // training stats — SFT / DPO
+      const TOTAL_ESSAYS = 829 + 2761; // MICUSP + BAWE
+      const sft = data.sft_examples ?? 0;
+      document.getElementById('stat-sft').textContent = sft.toLocaleString();
+      const barSft = document.getElementById('bar-sft');
+      if (barSft) barSft.style.width = Math.min(sft / TOTAL_ESSAYS * 100, 100) + '%';
+
+      const dpo = data.dpo_pairs ?? 0;
+      document.getElementById('stat-dpo').textContent = dpo.toLocaleString();
+      const barDpo = document.getElementById('bar-dpo');
+      if (barDpo) barDpo.style.width = Math.min(dpo / TOTAL_ESSAYS * 100, 100) + '%';
+
+      // court counts in table (DB returns uppercase codes, JS uses lowercase)
+      const byCourtMap = {};
+      (data.cases_by_court || []).forEach(r => byCourtMap[r.court.toLowerCase()] = r.count);
+      COURTS.forEach(c => {
+        const el = document.getElementById('cc-' + c.code);
+        if (el) el.textContent = (byCourtMap[c.code.toLowerCase()] || 0).toLocaleString();
+      });
+
+      // court progress bar
+      renderCourtProgress(data.cases_by_court || []);
+    })
+    .catch(() => {
+      const b = document.getElementById('conn-badge');
+      b.innerHTML = '<span class="dot"></span>Offline';
+      b.className = 'conn-badge err';
+    });
+}
+
+function renderCourtProgress(byCourt) {
+  const container = document.getElementById('court-progress');
+  if (!byCourt.length) {
+    container.innerHTML = '<span style="color:var(--text-3);font-size:12px">No cases indexed yet. Run a crawl first.</span>';
+    return;
+  }
+  const total = byCourt.reduce((s,r) => s + r.count, 0);
+  container.innerHTML = byCourt.map(r => {
+    const pct = total ? ((r.count / total) * 100).toFixed(1) : 0;
+    return `
+      <div class="cp-chip">
+        <div class="cp-code">${(r.court||'?').toUpperCase()}</div>
+        <div class="cp-count">${r.count.toLocaleString()}</div>
+        <div class="cp-bar"><div class="cp-fill" style="width:${pct}%"></div></div>
+      </div>`;
+  }).join('');
+}
+
+// ── Jobs polling ────────────────────────────────────────────────────────────
+function refreshJobs() {
+  fetch('/api/jobs')
+    .then(r => r.json())
+    .then(jobs => {
+      Object.entries(jobs).forEach(([id, j]) => updatePill(id, j.status));
+    });
+}
+
+function updatePill(jobId, status) {
+  const pill = document.getElementById('pill-' + jobId);
+  const rowEl = document.getElementById('row-' + jobId);
+  const startBtn  = document.getElementById('btn-start-' + jobId);
+  const stopBtn   = document.getElementById('btn-stop-'  + jobId);
+  // per-court buttons: job_id is 'court-KESC', DOM id is 'btn-stop-court-KESC'
+  const courtCode = jobId.startsWith('court-') ? jobId.slice(6) : null;
+  const startCourtBtn = courtCode ? document.getElementById('btn-start-court-' + courtCode) : null;
+  const stopCourtBtn  = courtCode ? document.getElementById('btn-stop-court-'  + courtCode) : null;
+
+  const classMap = {
+    running: 'pill pill-running',
+    done:    'pill pill-done',
+    error:   'pill pill-error',
+    stopped: 'pill pill-stopped',
+    idle:    'pill pill-idle',
+  };
+  const labelMap = {
+    running: 'running',
+    done:    'done',
+    error:   'error',
+    stopped: 'stopped',
+    idle:    'idle',
+  };
+
+  if (pill) {
+    pill.className = classMap[status] || 'pill pill-idle';
+    pill.textContent = labelMap[status] || status;
+  }
+  if (startBtn) startBtn.style.display = status === 'running' ? 'none' : '';
+  if (stopBtn)  stopBtn.style.display  = status === 'running' ? '' : 'none';
+  if (startCourtBtn) startCourtBtn.style.display = status === 'running' ? 'none' : '';
+  if (stopCourtBtn)  stopCourtBtn.style.display  = status === 'running' ? '' : 'none';
+
+  // highlight row as running
+  if (rowEl) rowEl.classList.toggle('running-row', status === 'running');
+
+  // auto-reconnect log if active
+  if (activeJob === jobId && status === 'running' && !activeSSE) {
+    connectLog(jobId);
+  }
+}
+
+// ── Start / Stop ────────────────────────────────────────────────────────────
+function startJob(jobId, event) {
+  if (event) event.stopPropagation();
+  // Optimistic UI — show running immediately before server confirms
+  updatePill(jobId, 'running');
+  fetch('/api/start/' + jobId, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) { updatePill(jobId, 'error'); return; }
+      selectJob(jobId);
+      setTimeout(refreshJobs, 600);
+    })
+    .catch(() => updatePill(jobId, 'error'));
+}
+
+function startCourtJob(code, event) {
+  if (event) event.stopPropagation();
+  const jobId = 'court-' + code;
+  updatePill(jobId, 'running');
+  fetch('/api/start/' + jobId, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) { updatePill(jobId, 'error'); return; }
+      selectJob(jobId);
+      setTimeout(refreshJobs, 600);
+    })
+    .catch(() => updatePill(jobId, 'error'));
+}
+
+function startTrainingJob(event) {
+  if (event) event.stopPropagation();
+  const keyInp = document.getElementById('deepseek-key');
+  const key = keyInp ? keyInp.value.trim() : '';
+  if (!key) {
+    alert('Please enter your DeepSeek API key in the key bar above before starting the training data pipeline.');
+    return;
+  }
+  const jobId = 'training-data';
+  updatePill(jobId, 'running');
+  const body = JSON.stringify({ args: ['--deepseek-key', key] });
+  fetch('/api/start/' + jobId, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+  })
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) { updatePill(jobId, 'error'); return; }
+      selectJob(jobId);
+      setTimeout(refreshJobs, 600);
+    })
+    .catch(() => updatePill(jobId, 'error'));
+}
+
+function stopJob(jobId, event) {
+  if (event) event.stopPropagation();
+  // Optimistic UI
+  updatePill(jobId, 'stopped');
+  fetch('/api/stop/' + jobId, {method:'POST'}).then(() => setTimeout(refreshJobs, 500));
+}
+
+// ── Log streaming ───────────────────────────────────────────────────────────
+function selectJob(jobId) {
+  activeJob = jobId;
+  document.querySelectorAll('.job-row').forEach(r => r.classList.remove('active'));
+  const row = document.getElementById('row-' + jobId);
+  if (row) row.classList.add('active');
+
+  document.getElementById('log-title').textContent = jobId;
+  document.getElementById('log-box').innerHTML = '<div class="log-empty"><span class="le-icon">⚡</span><p>Connecting…</p></div>';
+
+  if (activeSSE) { activeSSE.close(); activeSSE = null; }
+  connectLog(jobId);
+}
+
+function connectLog(jobId) {
+  if (activeSSE) activeSSE.close();
+  const logBox = document.getElementById('log-box');
+  logBox.innerHTML = '';
+
+  const sse = new EventSource('/api/logs/' + jobId);
+  activeSSE = sse;
+
+  sse.onmessage = (e) => {
+    const line = e.data;
+    if (line === '[Stream closed]') { sse.close(); activeSSE = null; return; }
+
+    const el = document.createElement('div');
+    el.className = classifyLine(line);
+    el.textContent = line;
+    logBox.prepend(el);
+    if (autoscroll) logBox.scrollTop = 0;
+  };
+
+  sse.onerror = () => {
+    sse.close();
+    activeSSE = null;
+  };
+}
+
+function classifyLine(line) {
+  const l = line.toLowerCase();
+  if (l.includes('error') || l.includes('exception') || l.includes('traceback')) return 'le';
+  if (l.includes('warn'))     return 'lw';
+  if (l.includes('done') || l.includes('complete') || l.includes('inserted') || l.includes('upsert') || l.includes('saved')) return 'lok';
+  if (l.startsWith('[') || l.startsWith('·') || l.startsWith('skip')) return 'ld';
+  return 'li';
+}
+
+function clearLog() {
+  document.getElementById('log-box').innerHTML = '<div class="log-empty"><span class="le-icon">⚡</span><p>Log cleared</p></div>';
+}
+
+function toggleAutoscroll() {
+  autoscroll = !autoscroll;
+  document.getElementById('btn-autoscroll').textContent = 'Scroll ' + (autoscroll ? '✓' : '✗');
+}
+
+// ── Training status + download buttons ────────────────────────────────────
+function refreshTrainingStatus() {
+  fetch('/api/training/status')
+    .then(r => r.json())
+    .then(data => {
+      // SFT
+      const sftEl   = document.getElementById('dl-sft');
+      const sftInfo = document.getElementById('dl-sft-info');
+      if (data.sft && data.sft.exists) {
+        sftEl.classList.remove('dl-disabled');
+        sftInfo.textContent = `${data.sft.lines.toLocaleString()} lines · ${data.sft.size_mb} MB`;
+      } else {
+        sftEl.classList.add('dl-disabled');
+        sftInfo.textContent = 'not ready';
+      }
+
+      // DPO
+      const dpoEl   = document.getElementById('dl-dpo');
+      const dpoInfo = document.getElementById('dl-dpo-info');
+      if (data.dpo && data.dpo.exists) {
+        dpoEl.classList.remove('dl-disabled');
+        dpoInfo.textContent = `${data.dpo.lines.toLocaleString()} lines · ${data.dpo.size_mb} MB`;
+      } else {
+        dpoEl.classList.add('dl-disabled');
+        dpoInfo.textContent = 'not ready';
+      }
+
+      // Checkpoint progress
+      const cpInfo = document.getElementById('dl-checkpoint-info');
+      if (cpInfo && data.checkpoint_done > 0) {
+        cpInfo.textContent = `checkpoint: ${data.checkpoint_done.toLocaleString()} processed`;
+      }
+    })
+    .catch(() => {});
+}
+
+function checkDownload(btnId, event) {
+  const el = document.getElementById(btnId);
+  if (el && el.classList.contains('dl-disabled')) {
+    event.preventDefault();
+    return false;
+  }
+  return true;
+}
+</script>
+</body>
+</html>

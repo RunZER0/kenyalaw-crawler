@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>{% block title %}Lax Crawler{% endblock %} · by RunZer0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:          #08090d;
+    --surface:     #0f1117;
+    --card:        #13161f;
+    --card-hover:  #181c28;
+    --border:      #1e2235;
+    --border-hi:   #2a3050;
+    --accent:      #5b8dee;
+    --accent-lo:   rgba(91,141,238,.12);
+    --accent-glow: rgba(91,141,238,.25);
+    --green:       #34d399;
+    --green-lo:    rgba(52,211,153,.12);
+    --red:         #f87171;
+    --red-lo:      rgba(248,113,113,.12);
+    --amber:       #fbbf24;
+    --amber-lo:    rgba(251,191,36,.12);
+    --purple:      #a78bfa;
+    --purple-lo:   rgba(167,139,250,.12);
+    --pink:        #f472b6;
+    --pink-lo:     rgba(244,114,182,.12);
+    --text:        #e2e8f0;
+    --text-2:      #94a3b8;
+    --text-3:      #475569;
+    --log-bg:      #050609;
+    --log-green:   #4ade80;
+    --log-amber:   #fbbf24;
+    --log-red:     #f87171;
+    --log-dim:     #3b4560;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ─── Scrollbar ─────────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #374263; }
+
+  /* ─── Animations ─────────────────────────────────────────────────── */
+  @keyframes spin    { to { transform: rotate(360deg); } }
+  @keyframes pulse   { 0%,100%{opacity:1} 50%{opacity:.4} }
+  @keyframes fadein  { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+  @keyframes shimmer {
+    0%   { background-position: -400px 0; }
+    100% { background-position:  400px 0; }
+  }
+
+  /* ─── Header ─────────────────────────────────────────────────────── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(8,9,13,.9);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .header-logo {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--accent), #8b5cf6);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  header h1 {
+    font-size: 15px; font-weight: 600;
+    color: var(--text); letter-spacing: -0.2px;
+    white-space: nowrap;
+  }
+  header h1 em { color: var(--text-2); font-style: normal; font-weight: 400; }
+  header h1 em strong { color: var(--accent); font-weight: 600; }
+  .divider-v { width: 1px; height: 18px; background: var(--border-hi); flex-shrink: 0; }
+
+  /* ─── Navigation tabs ─────────────────────────────────────────────── */
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 1;
+    overflow-x: auto;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  .nav-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-3);
+    text-decoration: none;
+    transition: background .15s, color .15s;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .nav-tab:hover { background: var(--card); color: var(--text-2); }
+  .nav-tab.active {
+    background: var(--accent-lo);
+    color: var(--accent);
+    border-color: rgba(91,141,238,.2);
+    font-weight: 600;
+  }
+  .nav-tab .nt-icon { font-size: 13px; }
+
+  .header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .conn-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid transparent;
+    transition: all .2s;
+  }
+  .conn-badge .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .conn-badge.ok  { background: var(--green-lo);  border-color: rgba(52,211,153,.2);  color: var(--green); }
+  .conn-badge.ok  .dot { background: var(--green); animation: pulse 2s infinite; }
+  .conn-badge.err { background: var(--red-lo);    border-color: rgba(248,113,113,.2); color: var(--red); }
+  .conn-badge.err .dot { background: var(--red); }
+
+  /* ─── Main layout ────────────────────────────────────────────────── */
+  main { padding: 24px 32px 48px; max-width: 1440px; margin: 0 auto; animation: fadein .2s ease; }
+
+  /* ─── Stats grid ─────────────────────────────────────────────────── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stats-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .stats-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  @media(max-width: 1100px) { .stats-grid { grid-template-columns: repeat(2,1fr) !important; } }
+  @media(max-width: 600px)  { .stats-grid { grid-template-columns: 1fr !important; } }
+
+  .stat-card {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    overflow: hidden;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 0% 0%, var(--accent-lo) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .stat-card:hover { border-color: var(--border-hi); box-shadow: 0 4px 24px rgba(0,0,0,.4); }
+  .s-icon  { font-size: 18px; margin-bottom: 14px; display: block; opacity: .7; }
+  .s-label { font-size: 11px; font-weight: 500; letter-spacing: .6px; text-transform: uppercase; color: var(--text-3); margin-bottom: 6px; }
+  .s-value { font-size: 28px; font-weight: 700; color: var(--text); letter-spacing: -1px; line-height: 1; }
+  .s-sub   { font-size: 11.5px; color: var(--text-2); margin-top: 6px; }
+  .s-progress { margin-top: 12px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .s-progress-bar { height: 100%; background: linear-gradient(90deg, var(--accent), #8b5cf6); border-radius: 2px; transition: width .5s ease; }
+
+  /* skeleton */
+  .skeleton {
+    background: linear-gradient(90deg, var(--border) 25%, var(--border-hi) 50%, var(--border) 75%);
+    background-size: 800px 100%;
+    animation: shimmer 1.5s infinite linear;
+    border-radius: 4px; color: transparent !important; user-select: none;
+  }
+
+  /* ─── Two-col layout ─────────────────────────────────────────────── */
+  .two-col { display: grid; grid-template-columns: 400px 1fr; gap: 16px; }
+  @media(max-width: 1000px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* ─── Panel ─────────────────────────────────────────────────────── */
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .panel-header {
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; font-weight: 600; letter-spacing: .7px;
+    text-transform: uppercase; color: var(--text-3);
+  }
+  .panel-header .ph-icon { opacity: .6; }
+  .panel-header-actions { margin-left: auto; display: flex; gap: 6px; }
+
+  /* ─── Buttons ────────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 7px 13px; border: none; border-radius: 7px;
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: opacity .12s, transform .1s, box-shadow .12s;
+    white-space: nowrap;
+  }
+  .btn:hover  { opacity: .9; }
+  .btn:active { transform: scale(.96); }
+  .btn:disabled { opacity: .3; cursor: not-allowed; pointer-events: none; }
+  .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 1px 8px var(--accent-glow); }
+  .btn-primary:hover { box-shadow: 0 2px 14px var(--accent-glow); }
+  .btn-danger  { background: var(--red-lo); color: var(--red); border: 1px solid rgba(248,113,113,.2); }
+  .btn-ghost   { background: var(--border); color: var(--text-2); }
+  .btn-ghost:hover { background: var(--border-hi); color: var(--text); }
+  .btn-sm   { padding: 5px 10px; font-size: 11.5px; border-radius: 6px; }
+  .btn-icon { padding: 5px 8px; }
+
+  /* ─── Job list ────────────────────────────────────────────────────── */
+  .job-list { padding: 10px; display: flex; flex-direction: column; gap: 5px; }
+  .job-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 11px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+    animation: fadein .2s ease;
+  }
+  .job-row:hover      { background: var(--card-hover); border-color: var(--border-hi); }
+  .job-row.active     { border-color: var(--accent); background: rgba(91,141,238,.04); }
+  .job-row.active .j-name { color: var(--accent); }
+  .job-row.running-row .j-icon { background: var(--accent-lo); box-shadow: 0 0 0 2px var(--accent-glow); animation: pulse 2s infinite; }
+
+  .j-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .j-icon {
+    width: 32px; height: 32px; border-radius: 8px; background: var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0; transition: background .2s;
+  }
+  .job-row.active .j-icon { background: var(--accent-lo); }
+  .j-info { min-width: 0; }
+  .j-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .j-desc { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+  .j-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  /* ─── Job group labels ──────────────────────────────────────────── */
+  .job-group-label {
+    padding: 8px 14px 4px;
+    font-size: 9.5px; font-weight: 700; letter-spacing: .9px;
+    text-transform: uppercase; color: var(--text-3);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .job-group-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ─── Pills ──────────────────────────────────────────────────────── */
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border-radius: 20px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .2px; white-space: nowrap;
+  }
+  .pill::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .pill-idle    { background: rgba(71,85,105,.2); color: var(--text-3); }
+  .pill-idle::before { display: none; }
+  .pill-running { background: var(--accent-lo); color: var(--accent); }
+  .pill-running::before { animation: pulse 1s infinite; }
+  .pill-done    { background: var(--green-lo);  color: var(--green); }
+  .pill-error   { background: var(--red-lo);    color: var(--red); }
+  .pill-stopped { background: var(--amber-lo);  color: var(--amber); }
+
+  /* ─── Log panel ──────────────────────────────────────────────────── */
+  .log-wrap { display: flex; flex-direction: column; }
+  .log-header {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-shrink: 0;
+  }
+  .log-header-left { display: flex; align-items: center; gap: 8px; }
+  .log-title { font-size: 12.5px; font-weight: 600; color: var(--text); }
+  .log-job-tag {
+    font-size: 11px; padding: 2px 7px;
+    background: var(--accent-lo); color: var(--accent);
+    border-radius: 4px; font-family: 'JetBrains Mono', monospace;
+  }
+  .log-controls { display: flex; align-items: center; gap: 6px; }
+  .log-box {
+    background: var(--log-bg);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px; line-height: 1.75;
+    padding: 16px 18px;
+    min-height: 480px; max-height: 620px;
+    overflow-y: auto;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  .log-empty {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; min-height: 240px; color: var(--text-3); gap: 8px;
+    font-family: 'Inter', sans-serif;
+  }
+  .log-empty .le-icon { font-size: 28px; opacity: .4; }
+  .log-empty p { font-size: 12px; }
+  .le  { color: var(--log-red); }
+  .lw  { color: var(--log-amber); }
+  .lok { color: var(--log-green); }
+  .li  { color: #c8d3e8; }
+  .ld  { color: var(--log-dim); }
+  .li::before  { content: '›  '; color: var(--log-dim); }
+  .lok::before { content: '✓  '; color: var(--log-green); opacity:.6; }
+  .le::before  { content: '✗  '; color: var(--log-red); opacity:.6; }
+  .lw::before  { content: '⚠  '; color: var(--log-amber); opacity:.6; }
+  .ld::before  { content: '·  '; color: var(--log-dim); }
+
+  /* ─── Court table ─────────────────────────────────────────────────── */
+  .court-scroll { max-height: 380px; overflow-y: auto; }
+  .court-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .court-table th {
+    position: sticky; top: 0;
+    background: var(--card); color: var(--text-3);
+    font-size: 10.5px; font-weight: 600; letter-spacing: .5px;
+    text-transform: uppercase; text-align: left;
+    padding: 9px 14px; border-bottom: 1px solid var(--border);
+  }
+  .court-table td { padding: 7px 14px; border-bottom: 1px solid rgba(30,34,53,.6); color: var(--text-2); vertical-align: middle; }
+  .court-table tr:last-child td { border-bottom: none; }
+  .court-table tbody tr:hover td { background: var(--card-hover); color: var(--text); }
+  .ct-name  { color: var(--text) !important; font-weight: 500; }
+  .ct-code  { font-family: 'JetBrains Mono', monospace; color: var(--text-3) !important; font-size: 11px; }
+  .ct-count { font-variant-numeric: tabular-nums; }
+
+  /* ─── Court progress chips ─────────────────────────────────────────── */
+  .progress-wrap { padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .cp-chip { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 9px 13px; min-width: 148px; transition: border-color .15s; }
+  .cp-chip:hover { border-color: var(--border-hi); }
+  .cp-code  { font-size: 10px; font-weight: 600; letter-spacing: .5px; color: var(--text-3); text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+  .cp-count { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: -.5px; margin: 3px 0; }
+  .cp-bar   { height: 2px; background: var(--border); border-radius: 2px; }
+  .cp-fill  { height: 100%; background: linear-gradient(90deg, var(--accent), #8b5cf6); border-radius: 2px; transition: width .5s ease; }
+
+  /* ─── API key bar ─────────────────────────────────────────────────── */
+  .api-key-bar {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 16px; margin-bottom: 16px;
+  }
+  .api-key-bar label { font-size: 11.5px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
+  .api-key-bar .key-icon { font-size: 14px; opacity: .7; }
+  .api-key-input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border-hi);
+    border-radius: 7px; padding: 6px 12px; font-size: 13px;
+    font-family: 'JetBrains Mono', monospace; color: var(--text); outline: none; transition: border-color .15s;
+  }
+  .api-key-input:focus { border-color: var(--accent); }
+  .api-key-input::placeholder { color: var(--text-3); }
+
+  /* ─── Download bar ────────────────────────────────────────────────── */
+  .download-bar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 10px 14px 12px 44px;
+    background: rgba(91,141,238,.04); border-top: 1px solid var(--border);
+  }
+  .dl-label { font-size: 11px; color: var(--text-3); font-weight: 500; letter-spacing: .3px; flex-shrink: 0; }
+  .btn-download {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 13px; font-size: 11.5px; font-weight: 600;
+    border-radius: 6px; border: 1px solid var(--border-hi);
+    background: var(--surface); color: var(--text-2);
+    cursor: pointer; text-decoration: none; transition: all .15s;
+  }
+  .btn-download:hover:not(.dl-disabled) { background: var(--card-hover); border-color: var(--accent); color: var(--accent); }
+  .btn-download.dl-disabled { opacity: .35; cursor: not-allowed; pointer-events: none; }
+  .dl-badge { font-size: 10px; font-weight: 500; color: var(--text-3); font-family: 'JetBrains Mono', monospace; }
+
+  /* ─── Section nav cards (home page) ─────────────────────────────── */
+  .section-cards { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 28px; }
+  @media(max-width:1000px) { .section-cards { grid-template-columns: repeat(2,1fr); } }
+  @media(max-width:600px)  { .section-cards { grid-template-columns: 1fr; } }
+  .section-card {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 20px;
+    text-decoration: none;
+    color: inherit;
+    display: flex; flex-direction: column; gap: 8px;
+    overflow: hidden;
+    transition: border-color .2s, box-shadow .2s, transform .15s;
+  }
+  .section-card:hover { border-color: var(--border-hi); box-shadow: 0 6px 28px rgba(0,0,0,.45); transform: translateY(-2px); }
+  .section-card.kl   { --sc-color: var(--accent); }
+  .section-card.corp { --sc-color: var(--purple); }
+  .section-card.train{ --sc-color: var(--pink); }
+  .section-card.home { --sc-color: var(--green); }
+  .section-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--sc-color) 12%, transparent) 0%, transparent 65%);
+    pointer-events: none;
+  }
+  .section-card:hover::after {
+    content: '→';
+    position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+    font-size: 18px; color: var(--sc-color); opacity: .5;
+  }
+  .sc-icon { font-size: 26px; margin-bottom: 4px; }
+  .sc-title { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: -.2px; }
+  .sc-desc  { font-size: 12px; color: var(--text-2); line-height: 1.6; }
+  .sc-tags  { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .sc-tag   {
+    font-size: 10px; font-weight: 600; letter-spacing: .3px;
+    padding: 2px 7px; border-radius: 20px;
+    background: color-mix(in srgb, var(--sc-color) 12%, transparent);
+    color: var(--sc-color); border: 1px solid color-mix(in srgb, var(--sc-color) 25%, transparent);
+  }
+
+  /* ─── Page intro bar ─────────────────────────────────────────────── */
+  .page-intro {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 24px;
+  }
+  .pi-icon {
+    width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+  }
+  .pi-title { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: -.3px; }
+  .pi-sub   { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+
+  /* ─── Misc ────────────────────────────────────────────────────────── */
+  .mt16 { margin-top: 16px; }
+  .mt24 { margin-top: 24px; }
+  .section-gap { display: flex; flex-direction: column; gap: 14px; }
+  .text-muted { color: var(--text-3); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <a href="/" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit">
+      <div class="header-logo">⚖</div>
+      <div class="divider-v"></div>
+      <h1>Lax Crawler <em>/ by <strong>RunZer0</strong></em></h1>
+    </a>
+  </div>
+
+  <nav>
+    <a href="/" class="nav-tab {% if active_page == 'home' %}active{% endif %}">
+      <span class="nt-icon">🏠</span> Overview
+    </a>
+    <a href="/kenya-law" class="nav-tab {% if active_page == 'kenya-law' %}active{% endif %}">
+      <span class="nt-icon">⚖</span> Kenya Law
+    </a>
+    <a href="/corpora" class="nav-tab {% if active_page == 'corpora' %}active{% endif %}">
+      <span class="nt-icon">🎓</span> Academic Corpora
+    </a>
+    <a href="/training" class="nav-tab {% if active_page == 'training' %}active{% endif %}">
+      <span class="nt-icon">🤖</span> Training Data
+    </a>
+  </nav>
+
+  <div class="header-right">
+    <span id="conn-badge" class="conn-badge err">
+      <span class="dot"></span>Checking…
+    </span>
+  </div>
+</header>
+
+<main>
+{% block content %}{% endblock %}
+</main>
+
+<script>
+// ─── Shared state ──────────────────────────────────────────────────────────
+const COURTS = [
+  {code:"KESC",     name:"Supreme Court",                          class:"Superior Courts"},
+  {code:"KECA",     name:"Court of Appeal",                        class:"Superior Courts"},
+  {code:"KEHC",     name:"High Court",                             class:"Superior Courts"},
+  {code:"KEELRC",   name:"Employment & Labour Court",              class:"Superior Courts"},
+  {code:"KEELC",    name:"Environment & Land Court",               class:"Superior Courts"},
+  {code:"KEIC",     name:"Industrial Court",                       class:"Superior Courts"},
+  {code:"KEMC",     name:"Magistrate Court",                       class:"Subordinate Courts"},
+  {code:"KEKC",     name:"Kadhis Court",                           class:"Subordinate Courts"},
+  {code:"SCC",      name:"Small Claims Court",                     class:"Subordinate Courts"},
+  {code:"KECMAT",   name:"Communication & Multimedia Appeals",     class:"Tribunals"},
+  {code:"KEEAT",    name:"Education Appeals Tribunal",             class:"Tribunals"},
+  {code:"KEHAT",    name:"HIV and AIDS Tribunal",                  class:"Tribunals"},
+  {code:"KELEAT",   name:"Legal Education Appeals Tribunal",       class:"Tribunals"},
+  {code:"KEPPDT",   name:"Political Parties Disputes Tribunal",    class:"Tribunals"},
+  {code:"KESDT",    name:"Sports Disputes Tribunal",               class:"Tribunals"},
+  {code:"KESCAT",   name:"State Corporations Appeals Tribunal",    class:"Tribunals"},
+  {code:"KECMT",    name:"Capital Markets Tribunal",               class:"Tribunals"},
+  {code:"KECT",     name:"Competition Tribunal",                   class:"Tribunals"},
+  {code:"KECPT",    name:"Cooperative Tribunal",                   class:"Tribunals"},
+  {code:"KEIAT",    name:"Insurance Appeals Tribunal",             class:"Tribunals"},
+  {code:"KEMSET",   name:"Micro & Small Enterprises Tribunal",     class:"Tribunals"},
+  {code:"KENCCART", name:"Civil Aviation Review Tribunal",         class:"Tribunals"},
+  {code:"KEST",     name:"Standards Tribunal",                     class:"Tribunals"},
+  {code:"KETAT",    name:"Tax Appeal Tribunal",                    class:"Tribunals"},
+  {code:"KETLABT",  name:"Transport Licensing Appeals Board",      class:"Tribunals"},
+  {code:"KEBPRT",   name:"Business Premises Rent Tribunal",        class:"Tribunals"},
+  {code:"KEET",     name:"Energy & Petroleum Tribunal",            class:"Tribunals"},
+  {code:"KELAT",    name:"Land Acquisition Tribunal",              class:"Tribunals"},
+  {code:"KENET",    name:"National Environment Tribunal",          class:"Tribunals"},
+  {code:"KERRT",    name:"Rent Restriction Tribunal",              class:"Tribunals"},
+  {code:"WAT",      name:"Water Appeals Tribunal",                 class:"Tribunals"},
+  {code:"CPT",      name:"Copyright Tribunal",                     class:"Tribunals"},
+  {code:"KEIPT",    name:"Industrial Property Tribunal",           class:"Tribunals"},
+  {code:"AfCHPR",   name:"African Court on H. & P. Rights",        class:"International"},
+  {code:"CT",       name:"Continental Court",                      class:"International"},
+];
+
+let activeJob   = null;
+let activeSSE   = null;
+let autoscroll  = true;
+let _statsIval  = null;
+let _jobsIval   = null;
+let _trainIval  = null;
+
+// ─── Helpers ───────────────────────────────────────────────────────────────
+function $(id) { return document.getElementById(id); }
+function setEl(id, val) { const e=$(id); if(e) e.textContent=val; }
+function setW(id, pct)  { const e=$(id); if(e) e.style.width=pct; }
+
+// ─── Init ──────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const savedOai = localStorage.getItem('openai_key');
+  if (savedOai) { const k=$('openai-key'); if(k) k.value=savedOai; }
+
+  if ($('court-tbody')) buildCourtTable();
+
+  refreshStats();
+  refreshJobs();
+  if ($('dl-sft') || $('dl-dpo') || $('dl-eval-sft') || $('dl-eval-dpo')) refreshTrainingStatus();
+
+  _statsIval = setInterval(refreshStats, 2000);
+  _jobsIval  = setInterval(refreshJobs,  3000);
+  if ($('dl-sft') || $('dl-dpo') || $('dl-eval-sft') || $('dl-eval-dpo')) _trainIval = setInterval(refreshTrainingStatus, 4000);
+});
+
+// ─── Court table ───────────────────────────────────────────────────────────
+function buildCourtTable() {
+  $('court-tbody').innerHTML = COURTS.map(c => `
+    <tr>
+      <td class="ct-name">${c.name}</td>
+      <td class="ct-code">${c.code}</td>
+      <td class="ct-count" id="cc-${c.code}">—</td>
+      <td style="text-align:right">
+        <button class="btn btn-primary btn-sm btn-icon" id="btn-start-court-${c.code}" onclick="startCourtJob('${c.code}',event)">▶</button>
+        <button class="btn btn-danger btn-sm btn-icon"  id="btn-stop-court-${c.code}"  onclick="stopJob('court-${c.code}',event)" style="display:none">■</button>
+      </td>
+    </tr>`).join('');
+}
+
+// ─── Stats ─────────────────────────────────────────────────────────────────
+function refreshStats() {
+  fetch('/api/stats').then(r=>r.json()).then(data => {
+    const badge = $('conn-badge');
+    if (data.error) {
+      if (badge) { badge.innerHTML='<span class="dot"></span>DB Error'; badge.className='conn-badge err'; }
+    } else {
+      if (badge) { badge.innerHTML='<span class="dot"></span>Connected'; badge.className='conn-badge ok'; }
+      const TARGET = 312000;
+      const total  = data.total_cases || 0;
+      const pct    = (total / TARGET * 100).toFixed(1);
+      const rate   = (data.cases_last_minute||0) > 0 ? ` · +${data.cases_last_minute}/min` : '';
+      setEl('stat-cases', total.toLocaleString());
+      setEl('stat-cases-sub', `${pct}% of ~312,000${rate}`);
+      setEl('stat-statutes', (data.total_statutes||0).toLocaleString());
+      setEl('stat-texts', (data.statutes_with_text||0).toLocaleString());
+      setW ('bar-cases', Math.min(parseFloat(pct),100)+'%');
+      if (data.total_statutes>0)
+        setW('bar-texts', Math.min((data.statutes_with_text/data.total_statutes)*100,100)+'%');
+      if (data.latest_case) {
+        const t = data.latest_case.title;
+        setEl('stat-latest', t.length>40 ? t.slice(0,40)+'…' : t);
+        setEl('stat-latest-time', data.latest_case.at);
+      }
+      const micusp = data.micusp_pdfs||0;
+      setEl('stat-micusp', micusp.toLocaleString());
+      setW ('bar-micusp', Math.min(micusp/829*100,100)+'%');
+      const bawe = data.bawe_pdfs||0;
+      setEl('stat-bawe', bawe.toLocaleString());
+      setW ('bar-bawe', Math.min(bawe/2761*100,100)+'%');
+      const TOTAL_ESSAYS = 829+2761;
+      const sft = data.sft_examples||0;
+      setEl('stat-sft', sft.toLocaleString());
+      setW ('bar-sft', Math.min(sft/TOTAL_ESSAYS*100,100)+'%');
+      const dpo = data.dpo_pairs||0;
+      setEl('stat-dpo', dpo.toLocaleString());
+      setW ('bar-dpo', Math.min(dpo/TOTAL_ESSAYS*100,100)+'%');
+      // court table
+      const map = {};
+      (data.cases_by_court||[]).forEach(r => map[r.court.toLowerCase()] = r.count);
+      COURTS.forEach(c => { const e=$('cc-'+c.code); if(e) e.textContent=(map[c.code.toLowerCase()]||0).toLocaleString(); });
+      renderCourtProgress(data.cases_by_court||[]);
+    }
+  }).catch(() => {
+    const b=$('conn-badge');
+    if(b){ b.innerHTML='<span class="dot"></span>Offline'; b.className='conn-badge err'; }
+  });
+}
+
+function renderCourtProgress(byCourt) {
+  const c = $('court-progress');
+  if (!c) return;
+  if (!byCourt.length) { c.innerHTML='<span style="color:var(--text-3);font-size:12px">No cases indexed yet.</span>'; return; }
+  const total = byCourt.reduce((s,r)=>s+r.count,0);
+  c.innerHTML = byCourt.map(r=>{
+    const pct = total ? ((r.count/total)*100).toFixed(1) : 0;
+    return `<div class="cp-chip">
+      <div class="cp-code">${(r.court||'?').toUpperCase()}</div>
+      <div class="cp-count">${r.count.toLocaleString()}</div>
+      <div class="cp-bar"><div class="cp-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ─── Jobs polling ──────────────────────────────────────────────────────────
+function refreshJobs() {
+  fetch('/api/jobs').then(r=>r.json()).then(jobs=>{
+    Object.entries(jobs).forEach(([id,j]) => updatePill(id,j.status));
+  });
+}
+
+function updatePill(jobId, status) {
+  const pill      = $('pill-'+jobId);
+  const rowEl     = $('row-'+jobId);
+  const startBtn  = $('btn-start-'+jobId);
+  const stopBtn   = $('btn-stop-'+jobId);
+  const cc        = jobId.startsWith('court-') ? jobId.slice(6) : null;
+  const startCC   = cc ? $('btn-start-court-'+cc) : null;
+  const stopCC    = cc ? $('btn-stop-court-'+cc)  : null;
+  const cls = {running:'pill pill-running',done:'pill pill-done',error:'pill pill-error',stopped:'pill pill-stopped',idle:'pill pill-idle'};
+  if (pill)    { pill.className=cls[status]||'pill pill-idle'; pill.textContent=status; }
+  if (startBtn) startBtn.style.display = status==='running'?'none':'';
+  if (stopBtn)  stopBtn.style.display  = status==='running'?'':'none';
+  if (startCC)  startCC.style.display  = status==='running'?'none':'';
+  if (stopCC)   stopCC.style.display   = status==='running'?'':'none';
+  if (rowEl)    rowEl.classList.toggle('running-row', status==='running');
+  if (activeJob===jobId && status==='running' && !activeSSE) connectLog(jobId);
+}
+
+// ─── Start/Stop ────────────────────────────────────────────────────────────
+function startJob(jobId, event) {
+  if (event) event.stopPropagation();
+  updatePill(jobId, 'running');
+  fetch('/api/start/'+jobId, {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+    .then(r=>r.json()).then(d=>{ if(d.error){updatePill(jobId,'error');return;} selectJob(jobId); setTimeout(refreshJobs,600); })
+    .catch(()=>updatePill(jobId,'error'));
+}
+
+function startCourtJob(code, event) {
+  if (event) event.stopPropagation();
+  const jid = 'court-'+code;
+  updatePill(jid, 'running');
+  fetch('/api/start/'+jid, {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+    .then(r=>r.json()).then(d=>{ if(d.error){updatePill(jid,'error');return;} selectJob(jid); setTimeout(refreshJobs,600); })
+    .catch(()=>updatePill(jid,'error'));
+}
+
+function startTrainJob(jobId, event) {
+  if (event) event.stopPropagation();
+  const kEl = $('openai-key');
+  const key = kEl ? kEl.value.trim() : '';
+  if (!key) { alert('Enter your OpenAI API key first.'); return; }
+  updatePill(jobId, 'running');
+  fetch('/api/start/'+jobId, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({args:['--openai-key', key]})
+  }).then(r=>r.json()).then(d=>{ if(d.error){updatePill(jobId,'error');return;} selectJob(jobId); setTimeout(refreshJobs,600); })
+    .catch(()=>updatePill(jobId,'error'));
+}
+
+// Legacy alias kept for safety
+function startTrainingJob(event) { startTrainJob('training-sft', event); }
+
+function stopJob(jobId, event) {
+  if (event) event.stopPropagation();
+  updatePill(jobId, 'stopped');
+  fetch('/api/stop/'+jobId, {method:'POST'}).then(()=>setTimeout(refreshJobs,500));
+}
+
+// ─── Log streaming ─────────────────────────────────────────────────────────
+function selectJob(jobId) {
+  activeJob = jobId;
+  document.querySelectorAll('.job-row').forEach(r=>r.classList.remove('active'));
+  const row = $('row-'+jobId); if(row) row.classList.add('active');
+  setEl('log-title', jobId);
+  const lb = $('log-box'); if(lb) lb.innerHTML='<div class="log-empty"><span class="le-icon">⚡</span><p>Connecting…</p></div>';
+  if (activeSSE) { activeSSE.close(); activeSSE=null; }
+  connectLog(jobId);
+}
+
+function connectLog(jobId) {
+  if (activeSSE) activeSSE.close();
+  const lb = $('log-box'); if(!lb) return;
+  lb.innerHTML='';
+  const sse = new EventSource('/api/logs/'+jobId);
+  activeSSE = sse;
+  sse.onmessage = (e) => {
+    const line = e.data;
+    if (line==='[Stream closed]'){ sse.close(); activeSSE=null; return; }
+    const el=document.createElement('div');
+    el.className=classifyLine(line); el.textContent=line;
+    lb.prepend(el); if(autoscroll) lb.scrollTop=0;
+  };
+  sse.onerror = () => { sse.close(); activeSSE=null; };
+}
+
+function classifyLine(l) {
+  const lo=l.toLowerCase();
+  if(lo.includes('error')||lo.includes('exception')||lo.includes('traceback')) return 'le';
+  if(lo.includes('warn')) return 'lw';
+  if(lo.includes('done')||lo.includes('complete')||lo.includes('inserted')||lo.includes('upsert')||lo.includes('saved')) return 'lok';
+  if(l.startsWith('[')||l.startsWith('·')||l.startsWith('skip')) return 'ld';
+  return 'li';
+}
+
+function clearLog()  { const lb=$('log-box'); if(lb) lb.innerHTML='<div class="log-empty"><span class="le-icon">⚡</span><p>Log cleared</p></div>'; }
+function toggleAutoscroll() { autoscroll=!autoscroll; setEl('btn-autoscroll','Scroll '+(autoscroll?'✓':'✗')); }
+
+// ─── Training download status ──────────────────────────────────────────────
+function _jobIsRunning(jobId) {
+  const pill = $('pill-'+jobId);
+  return pill && pill.classList.contains('pill-running');
+}
+
+function refreshTrainingStatus() {
+  fetch('/api/training/status').then(r=>r.json()).then(data=>{
+    function _fmtInfo(key, jobId) {
+      const info = data[key];
+      if (info && info.exists) return `${info.lines.toLocaleString()} lines · ${info.size_mb} MB`;
+      if (_jobIsRunning(jobId)) return '⟳ preparing\u2026';
+      return 'not ready';
+    }
+    // SFT train
+    const sftEl=$('dl-sft'), sftInf=$('dl-sft-info');
+    if(sftEl){ sftEl.classList.toggle('dl-disabled', !(data.sft&&data.sft.exists)); }
+    if(sftInf){ sftInf.textContent=_fmtInfo('sft','training-sft'); }
+    // DPO train
+    const dpoEl=$('dl-dpo'), dpoInf=$('dl-dpo-info');
+    if(dpoEl){ dpoEl.classList.toggle('dl-disabled', !(data.dpo&&data.dpo.exists)); }
+    if(dpoInf){ dpoInf.textContent=_fmtInfo('dpo','training-dpo'); }
+    // SFT eval
+    const esftEl=$('dl-eval-sft'), esftInf=$('dl-eval-sft-info');
+    if(esftEl){ esftEl.classList.toggle('dl-disabled', !(data.eval_sft&&data.eval_sft.exists)); }
+    if(esftInf){ esftInf.textContent=_fmtInfo('eval_sft','training-eval-sft'); }
+    // DPO eval
+    const edpoEl=$('dl-eval-dpo'), edpoInf=$('dl-eval-dpo-info');
+    if(edpoEl){ edpoEl.classList.toggle('dl-disabled', !(data.eval_dpo&&data.eval_dpo.exists)); }
+    if(edpoInf){ edpoInf.textContent=_fmtInfo('eval_dpo','training-eval-dpo'); }
+    // Partition info
+    const pInf=$('dl-partition-info');
+    if(pInf&&data.partition){
+      const p=data.partition;
+      const anyRunning = ['training-sft','training-dpo','training-eval-sft','training-eval-dpo'].some(_jobIsRunning);
+      if (Object.values(p).some(v=>v>0))
+        pInf.textContent=`partition: sft=${p.sft||0} | dpo=${p.dpo||0} | eval-sft=${p.eval_sft||0} | eval-dpo=${p.eval_dpo||0}`;
+      else if (anyRunning)
+        pInf.textContent='⟳ building partition\u2026 (scoring essays)';
+      else
+        pInf.textContent='partition: not computed yet — run any job to build it';
+    }
+  }).catch(()=>{});
+}
+
+function checkDownload(btnId, event) {
+  const el=$(btnId);
+  if(el&&el.classList.contains('dl-disabled')){ event.preventDefault(); return false; }
+  return true;
+}
+</script>
+
+{% block page_scripts %}{% endblock %}
+</body>
+</html>
