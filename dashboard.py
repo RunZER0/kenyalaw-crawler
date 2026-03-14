@@ -125,9 +125,9 @@ def _stop_job(job_id: str):
 
 def _get_disk_stats() -> dict:
     """Count PDFs stored on disk for MICUSP and BAWE (no DB needed)."""
-    micusp_dir   = Path(os.getenv("MICUSP_PDF_DIR",  "micusp_pdfs"))
-    bawe_dir     = Path(os.getenv("BAWE_PDF_DIR",    "bawe_pdfs"))
-    training_dir = Path(os.getenv("TRAINING_DIR",    "lax_training"))
+    micusp_dir   = Path(os.getenv("MICUSP_PDF_DIR",  r"C:\Users\victo\Desktop\micusp_pdfs"))
+    bawe_dir     = Path(os.getenv("BAWE_PDF_DIR",    r"C:\Users\victo\Desktop\bawe_pdfs"))
+    training_dir = Path(os.getenv("TRAINING_DIR",    r"C:\Users\victo\Desktop\lax_training"))
 
     def _count_pdfs(d: Path) -> int:
         if not d.exists():
@@ -293,7 +293,7 @@ def api_stop(job_id: str):
 def api_download(file_type: str):
     """Download one of the four training JSONL files."""
     training_dir = Path(os.getenv("TRAINING_DIR", r"C:\Users\victo\Desktop\lax_training"))
-    training_dir = Path(os.getenv("TRAINING_DIR", "lax_training"))
+    training_dir = Path(os.getenv("TRAINING_DIR", r"C:\Users\victo\Desktop\lax_training"))
     file_map = {
         "sft":      training_dir / "sft_train.jsonl",
         "dpo":      training_dir / "dpo_train.jsonl",
@@ -316,7 +316,7 @@ def api_download(file_type: str):
 @app.route("/api/training/halve/<file_type>", methods=["POST"])
 def api_training_halve(file_type: str):
     """Randomly discard half the lines of a training JSONL in-place."""
-    training_dir = Path(os.getenv("TRAINING_DIR", "lax_training"))
+    training_dir = Path(os.getenv("TRAINING_DIR", r"C:\Users\victo\Desktop\lax_training"))
     file_map = {
         "sft":      training_dir / "sft_train.jsonl",
         "dpo":      training_dir / "dpo_train.jsonl",
@@ -342,7 +342,7 @@ def api_training_halve(file_type: str):
 @app.route("/api/training/status")
 def api_training_status():
     """Return file sizes and line counts for all four training files."""
-    training_dir = Path(os.getenv("TRAINING_DIR", "lax_training"))
+    training_dir = Path(os.getenv("TRAINING_DIR", r"C:\Users\victo\Desktop\lax_training"))
 
     def _file_info(p: Path) -> dict:
         if not p.exists():

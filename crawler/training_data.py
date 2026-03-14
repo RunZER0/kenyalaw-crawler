@@ -80,7 +80,7 @@ log = logging.getLogger(__name__)
 
 # ── Paths ─────────────────────────────────────────────────────────────────── #
 
-TRAINING_DIR = Path(os.getenv("TRAINING_DIR", "lax_training"))
+TRAINING_DIR = Path(os.getenv("TRAINING_DIR", r"C:\Users\victo\Desktop\lax_training"))
 
 SFT_TRAIN_FILE  = TRAINING_DIR / "sft_train.jsonl"
 DPO_TRAIN_FILE  = TRAINING_DIR / "dpo_train.jsonl"
@@ -93,6 +93,7 @@ CHECKPOINT_DPO      = TRAINING_DIR / ".ckpt_dpo.json"
 CHECKPOINT_EVAL_SFT = TRAINING_DIR / ".ckpt_eval_sft.json"
 CHECKPOINT_EVAL_DPO = TRAINING_DIR / ".ckpt_eval_dpo.json"
 ESSAY_CACHE_FILE    = TRAINING_DIR / ".essays_cache.pkl"
+PARA_CACHE_FILE     = TRAINING_DIR / ".paragraphs_cache.pkl"
 
 DEFAULT_CONCURRENCY = 5   # conservative — avoids 429 rate-limit bursts
 OPENAI_MODEL        = "gpt-4.1-mini"
@@ -104,25 +105,27 @@ _RL_UNTIL   = 0.0    # epoch seconds; workers sleep until this time
 _PARTITION_CACHE: dict | None = None   # built once per process; avoids save/reload race
 
 # ── Token budgets ─────────────────────────────────────────────────────────── #
+# Unit = one paragraph per training row.  Budgets are per-slot.
+TOKEN_BUDGET_SFT_TRAIN  =   200_000
+TOKEN_BUDGET_DPO_TRAIN  =   150_000
+TOKEN_BUDGET_SFT_EVAL   =    20_000
+TOKEN_BUDGET_DPO_EVAL   =    20_000
+TOKEN_BUDGET_TOTAL      =   390_000
 
-TOKEN_BUDGET_SFT_TRAIN  = 2_000_000
-TOKEN_BUDGET_DPO_TRAIN  = 1_500_000
-TOKEN_BUDGET_SFT_EVAL   =   250_000
-TOKEN_BUDGET_DPO_EVAL   =   200_000
-TOKEN_BUDGET_TOTAL      = 5_000_000
+# ── Source split (enforced per slot) ─────────────────────────────────────── #
 
-# ── Essay count caps (applied on top of token budgets) ────────────────────── #
+MICUSP_SHARE = 0.60   # 60 % of each dataset drawn from MICUSP paragraphs
+BAWE_SHARE   = 0.40   # 40 % from BAWE
 
-MAX_ESSAYS_SFT_TRAIN  = 50
-MAX_ESSAYS_DPO_TRAIN  = 50
-MAX_ESSAYS_SFT_EVAL   =  6
-MAX_ESSAYS_DPO_EVAL   =  6
+# ── Paragraph settings ───────────────────────────────────────────────────── #
 
-# ── Essay constraints ─────────────────────────────────────────────────────── #
+MIN_PARA_WORDS = 80    # paragraphs shorter than this are skipped
+MAX_PARA_WORDS = 600   # paragraphs longer than this are skipped
 
-MIN_WORDS       = 600    # below this, essays lack enough paragraph structure for humanizer training
-MAX_WORDS       = 6_000
-MAX_DOMAIN_PCT  = 0.30   # no single discipline > 30% of any pool
+# ── Essay pre-filter ─────────────────────────────────────────────────────── #
+
+MIN_WORDS = 300    # essays shorter than this are skipped before splitting
+MAX_WORDS = 8_000  # essays longer than this are skipped
 
 # ── Prompts ───────────────────────────────────────────────────────────────── #
 
@@ -273,135 +276,80 @@ def _extract_bawe() -> list[dict]:
     log.info("BAWE: extracted %d essays", len(essays))
     return essays
 
-# ── Quality scoring ───────────────────────────────────────────────────────── #
+# ── Paragraph splitting ───────────────────────────────────────────────────── #
 
-_CITATION_RE   = re.compile(r'\([A-Z][a-zÀ-ÿ]+(?:[\s&,][A-Z][a-z]+)*,?\s+\d{4}\)|\[\d+\]|\(\d+\)')
-_BLOCKQUOTE_RE = re.compile(r'"[^"]{30,}"')
-
-
-def _score_essay(essay: dict) -> float:
-    """Return quality score; 0.0 means reject."""
-    text  = essay["text"]
-    words = len(text.split())
-
-    if words < MIN_WORDS or words > MAX_WORDS:
-        return 0.0
-
-    score = 0.0
-
-    # Length — sweet spot 800-3000 words
-    if words >= 800:
-        score += min((words - 800) / 2200, 1.0) + 1.0
-    else:
-        score += words / 800
-
-    # Complete reference section
-    text_lower = text.lower()
-    if any(kw in text_lower for kw in ("references", "bibliography", "works cited", "reference list")):
-        score += 1.5
-
-    # In-text citations
-    citations = len(_CITATION_RE.findall(text))
-    score += min(citations / 6, 1.0)
-
-    # Verbatim quoted passages — great training signal for preservation
-    quotes = len(_BLOCKQUOTE_RE.findall(text))
-    score += min(quotes / 3, 1.5)
-
-    # Multi-paragraph structure (reject walls of text / one big block)
-    paragraphs = [p for p in text.split("\n\n") if len(p.split()) > 20]
-    if len(paragraphs) < 3:
-        return 0.0
-    score += min(len(paragraphs) / 5, 1.0)
-
-    return score
+def _split_paragraphs(essay: dict) -> list[dict]:
+    """Split one essay into paragraph-level training units."""
+    raw = [p.strip() for p in essay["text"].split("\n\n")]
+    result = []
+    for i, para in enumerate(raw):
+        words = len(para.split())
+        if words < MIN_PARA_WORDS or words > MAX_PARA_WORDS:
+            continue
+        result.append({
+            "id":         f"{essay['id']}_p{i}",
+            "essay_id":   essay["id"],
+            "discipline": essay.get("discipline", "Academic"),
+            "source":     essay.get("source", "MICUSP"),
+            "text":       para,
+        })
+    return result
 
 
-# ── Essay selection & partitioning ───────────────────────────────────────── #
+def _para_cache_is_valid() -> bool:
+    if not PARA_CACHE_FILE.exists():
+        return False
+    if not ESSAY_CACHE_FILE.exists():
+        return True
+    return PARA_CACHE_FILE.stat().st_mtime >= ESSAY_CACHE_FILE.stat().st_mtime
 
-def _domain_balanced_select(candidates: list[dict], token_budget: int) -> list[dict]:
+
+def _load_all_paragraphs_cached() -> list[dict]:
+    """Load essays, split into paragraphs, cache the flat list."""
+    if _para_cache_is_valid():
+        try:
+            with PARA_CACHE_FILE.open("rb") as fh:
+                paras = pickle.load(fh)
+            log.info("Para cache hit: %d paragraphs loaded.", len(paras))
+            return paras
+        except Exception as exc:
+            log.warning("Para cache load failed (%s) — rebuilding…", exc)
+
+    essays = _load_all_essays_cached()
+    filtered = [
+        e for e in essays
+        if MIN_WORDS <= len(e["text"].split()) <= MAX_WORDS
+        and sum(1 for p in e["text"].split("\n\n") if len(p.split()) >= MIN_PARA_WORDS) >= 3
+    ]
+    log.info("Essay pre-filter: %d / %d essays pass", len(filtered), len(essays))
+
+    paras: list[dict] = []
+    for e in filtered:
+        paras.extend(_split_paragraphs(e))
+    log.info("Split %d essays → %d paragraphs", len(filtered), len(paras))
+
+    try:
+        PARA_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with PARA_CACHE_FILE.open("wb") as fh:
+            pickle.dump(paras, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        log.info("Para cache saved (%d paragraphs, %.1f MB)",
+                 len(paras), PARA_CACHE_FILE.stat().st_size / 1_048_576)
+    except Exception as exc:
+        log.warning("Could not save para cache: %s", exc)
+
+    return paras
+
+
+# ── Partition building ────────────────────────────────────────────────────── #
+
+def _build_or_load_partition(all_paras: list[dict]) -> dict[str, list[str]]:
     """
-    Pick essays from candidates (sorted best-first) up to token_budget,
-    enforcing MAX_DOMAIN_PCT cap on any single discipline.
-
-    Uses a multi-pass approach: rejected essays are re-examined each round as
-    the selected pool grows and the per-domain cap rises, ensuring the budget
-    is fully utilised rather than stalling after the first pass.
-    """
-    selected: list[dict] = []
-    selected_ids: set[str] = set()   # guard against any duplicate IDs in input
-    domain_count: dict[str, int] = defaultdict(int)
-    total_tokens = 0
-    OVERHEAD_MULT = 2.6   # essay appears twice (user+assistant) + prompts
-
-    # Deduplicate candidates by ID (keep first occurrence, which is highest-scored)
-    seen_input: set[str] = set()
-    unique_candidates: list[dict] = []
-    for e in candidates:
-        if e["id"] not in seen_input:
-            seen_input.add(e["id"])
-            unique_candidates.append(e)
-    if len(unique_candidates) < len(candidates):
-        log.warning(
-            "_domain_balanced_select: removed %d duplicate IDs from input pool.",
-            len(candidates) - len(unique_candidates),
-        )
-
-    pending = list(unique_candidates)  # already sorted best-first
-
-    for round_num in range(1, 200):   # terminates well before 200
-        added = 0
-        next_pending: list[dict] = []
-
-        for essay in pending:
-            disc = essay["discipline"]
-            est  = int(_count_tokens(essay["text"]) * OVERHEAD_MULT + 350)
-
-            if total_tokens + est > token_budget:
-                # Too large for remaining budget — skip permanently
-                continue
-
-            # Cap: after adding this essay, no domain may exceed MAX_DOMAIN_PCT
-            # of the new pool size.  Using (len+1) so the cap grows immediately.
-            cap = max(1, int((len(selected) + 1) * MAX_DOMAIN_PCT))
-            if domain_count[disc] >= cap:
-                next_pending.append(essay)   # revisit in next round
-                continue
-
-            if essay["id"] in selected_ids:
-                continue   # paranoia guard — should not happen after dedup above
-            selected.append(essay)
-            selected_ids.add(essay["id"])
-            domain_count[disc] += 1
-            total_tokens += est
-            added += 1
-
-        pending = next_pending
-        log.info(
-            "  [pass %d] +%d essays  total=%d  tokens≈%d / %d",
-            round_num, added, len(selected), total_tokens, token_budget,
-        )
-        if added == 0:
-            break
-
-    log.info(
-        "  Final: %d essays  ~%d tokens (budget %d) | domain spread: %s",
-        len(selected), total_tokens, token_budget,
-        {k: v for k, v in sorted(domain_count.items(), key=lambda x: -x[1])},
-    )
-    return selected
-
-
-def _build_or_load_partition(all_essays: list[dict]) -> dict[str, list[str]]:
-    """
-    Four-way strict partition (sft / dpo / eval_sft / eval_dpo).
-    Saved to PARTITION_FILE after first computation; subsequent calls load it.
-    A module-level singleton (_PARTITION_CACHE) ensures the partition is built
-    at most once per process, eliminating any save/reload race window.
+    Four-way strict paragraph partition (sft / dpo / eval_sft / eval_dpo).
+    Each slot targets 60 % MICUSP / 40 % BAWE by token budget.
+    No paragraph appears in more than one slot.
     """
     global _PARTITION_CACHE
 
-    # Fast path: already built this run — return in-memory copy
     if _PARTITION_CACHE is not None:
         return _PARTITION_CACHE
 
@@ -410,16 +358,11 @@ def _build_or_load_partition(all_essays: list[dict]) -> dict[str, list[str]]:
             part = json.loads(PARTITION_FILE.read_text(encoding="utf-8"))
             sft_n = len(part.get("sft", []))
             dpo_n = len(part.get("dpo", []))
-            # Sanity check: if the main slots are smaller than expected caps
-            # the partition was built with old settings.  Rebuild automatically.
-            if sft_n < MAX_ESSAYS_SFT_TRAIN or dpo_n < MAX_ESSAYS_DPO_TRAIN:
+            if sft_n < 100 or dpo_n < 100:
                 log.warning(
-                    "Partition looks stale (sft=%d, dpo=%d) — "
-                    "deleting and rebuilding.", sft_n, dpo_n
+                    "Partition stale (sft=%d, dpo=%d < 100) — rebuilding.", sft_n, dpo_n
                 )
                 PARTITION_FILE.unlink(missing_ok=True)
-                # Also clear per-job checkpoints so we don't mix data from the
-                # old (too-small) partition with the new one.
                 for ckpt in (CHECKPOINT_SFT, CHECKPOINT_DPO,
                              CHECKPOINT_EVAL_SFT, CHECKPOINT_EVAL_DPO):
                     if ckpt.exists():
@@ -427,7 +370,7 @@ def _build_or_load_partition(all_essays: list[dict]) -> dict[str, list[str]]:
                         log.warning("  Cleared checkpoint: %s", ckpt.name)
             else:
                 log.info(
-                    "Partition loaded from file: sft=%d  dpo=%d  eval_sft=%d  eval_dpo=%d",
+                    "Partition loaded: sft=%d  dpo=%d  eval_sft=%d  eval_dpo=%d",
                     sft_n, dpo_n,
                     len(part.get("eval_sft", [])), len(part.get("eval_dpo", [])),
                 )
@@ -436,64 +379,62 @@ def _build_or_load_partition(all_essays: list[dict]) -> dict[str, list[str]]:
         except Exception as exc:
             log.warning("Could not read partition file, rebuilding: %s", exc)
 
-    log.info("Computing essay partition for %d total essays…", len(all_essays))
+    log.info("Building paragraph partition from %d paragraphs…", len(all_paras))
 
-    # Score and filter
-    log.info("Scoring %d essays for quality (word count, citations, structure)…", len(all_essays))
-    scored_raw = []
-    for i, e in enumerate(all_essays, 1):
-        scored_raw.append((e, _score_essay(e)))
-        if i % 2000 == 0 or i == len(all_essays):
-            log.info("  Scored %d / %d essays…", i, len(all_essays))
-    scored = sorted(scored_raw, key=lambda x: x[1], reverse=True)
-    valid = [e for e, s in scored if s > 0]
-    log.info("%d / %d essays pass quality filter", len(valid), len(all_essays))
+    micusp_pool = [p for p in all_paras if p["source"] == "MICUSP"]
+    bawe_pool   = [p for p in all_paras if p["source"] == "BAWE"]
+    random.shuffle(micusp_pool)
+    random.shuffle(bawe_pool)
+    log.info("Source pools — MICUSP: %d  BAWE: %d", len(micusp_pool), len(bawe_pool))
 
-    if not valid:
-        return {"sft": [], "dpo": [], "eval_sft": [], "eval_dpo": []}
+    OVERHEAD = 1.8   # paragraph appears as both user + assistant content
 
-    # Deduplicate by ID one final time (defence-in-depth; cache dedup above should
-    # already handle this, but scored list could theoretically re-introduce dups).
-    seen_pool: set[str] = set()
-    pool: list[dict] = []
-    for e in valid:
-        if e["id"] not in seen_pool:
-            seen_pool.add(e["id"])
-            pool.append(e)
+    def _drain(pool: list[dict], budget: int) -> list[dict]:
+        """Take paragraphs from pool by token budget, mutates pool in-place."""
+        sel, total, leftover = [], 0, []
+        for p in pool:
+            est = int(_count_tokens(p["text"]) * OVERHEAD + 50)
+            if total + est <= budget:
+                sel.append(p)
+                total += est
+            else:
+                leftover.append(p)
+        pool.clear()
+        pool.extend(leftover)
+        return sel
 
-    def _take(pool_list: list[dict], budget: int, max_count: int | None = None):
-        sel = _domain_balanced_select(pool_list, budget)
-        if max_count is not None:
-            sel = sel[:max_count]
-        sel_ids = {e["id"] for e in sel}
-        remaining = [e for e in pool_list if e["id"] not in sel_ids]
-        return sel, remaining
+    def _take(budget: int) -> list[dict]:
+        m = _drain(micusp_pool, int(budget * MICUSP_SHARE))
+        b = _drain(bawe_pool,   int(budget * BAWE_SHARE))
+        combined = m + b
+        random.shuffle(combined)
+        log.info("  → MICUSP=%d  BAWE=%d  total=%d", len(m), len(b), len(combined))
+        return combined
 
-    log.info("Selecting SFT train pool  (budget %d, max %d)…", TOKEN_BUDGET_SFT_TRAIN, MAX_ESSAYS_SFT_TRAIN)
-    sft_essays,      pool = _take(pool, TOKEN_BUDGET_SFT_TRAIN, MAX_ESSAYS_SFT_TRAIN)
-    log.info("Selecting DPO train pool  (budget %d, max %d)…", TOKEN_BUDGET_DPO_TRAIN, MAX_ESSAYS_DPO_TRAIN)
-    dpo_essays,      pool = _take(pool, TOKEN_BUDGET_DPO_TRAIN, MAX_ESSAYS_DPO_TRAIN)
-    log.info("Selecting SFT eval pool   (budget %d, max %d)…", TOKEN_BUDGET_SFT_EVAL, MAX_ESSAYS_SFT_EVAL)
-    eval_sft_essays, pool = _take(pool, TOKEN_BUDGET_SFT_EVAL, MAX_ESSAYS_SFT_EVAL)
-    log.info("Selecting DPO eval pool   (budget %d, max %d)…", TOKEN_BUDGET_DPO_EVAL, MAX_ESSAYS_DPO_EVAL)
-    eval_dpo_essays, _    = _take(pool, TOKEN_BUDGET_DPO_EVAL, MAX_ESSAYS_DPO_EVAL)
+    log.info("Selecting SFT train  (budget %d tokens)…", TOKEN_BUDGET_SFT_TRAIN)
+    sft_paras      = _take(TOKEN_BUDGET_SFT_TRAIN)
+    log.info("Selecting DPO train  (budget %d tokens)…", TOKEN_BUDGET_DPO_TRAIN)
+    dpo_paras      = _take(TOKEN_BUDGET_DPO_TRAIN)
+    log.info("Selecting SFT eval   (budget %d tokens)…", TOKEN_BUDGET_SFT_EVAL)
+    eval_sft_paras = _take(TOKEN_BUDGET_SFT_EVAL)
+    log.info("Selecting DPO eval   (budget %d tokens)…", TOKEN_BUDGET_DPO_EVAL)
+    eval_dpo_paras = _take(TOKEN_BUDGET_DPO_EVAL)
 
     partition = {
-        "sft":      [e["id"] for e in sft_essays],
-        "dpo":      [e["id"] for e in dpo_essays],
-        "eval_sft": [e["id"] for e in eval_sft_essays],
-        "eval_dpo": [e["id"] for e in eval_dpo_essays],
+        "sft":      [p["id"] for p in sft_paras],
+        "dpo":      [p["id"] for p in dpo_paras],
+        "eval_sft": [p["id"] for p in eval_sft_paras],
+        "eval_dpo": [p["id"] for p in eval_dpo_paras],
     }
     PARTITION_FILE.parent.mkdir(parents=True, exist_ok=True)
     PARTITION_FILE.write_text(json.dumps(partition, indent=2, ensure_ascii=False), encoding="utf-8")
 
     total_assigned = sum(len(v) for v in partition.values())
     log.info(
-        "Partition saved → sft=%d  dpo=%d  eval_sft=%d  eval_dpo=%d  "
-        "(total=%d / %d eligible)",
+        "Partition saved → sft=%d  dpo=%d  eval_sft=%d  eval_dpo=%d  (total=%d)",
         len(partition["sft"]), len(partition["dpo"]),
         len(partition["eval_sft"]), len(partition["eval_dpo"]),
-        total_assigned, len(valid),
+        total_assigned,
     )
     _PARTITION_CACHE = partition
     return partition
@@ -756,46 +697,41 @@ async def _generate_and_write(
 # ── Slot loader ───────────────────────────────────────────────────────────── #
 
 def _load_slot(slot: str) -> list[dict]:
-    """Load essays and partition, return essays for the given slot."""
-    all_essays = _load_all_essays_cached()
-    if not all_essays:
+    """Load paragraphs for the given slot."""
+    all_paras = _load_all_paragraphs_cached()
+    if not all_paras:
         raise RuntimeError(
-            "No essays found. Run the MICUSP and BAWE crawlers first "
+            "No paragraphs found. Run the MICUSP and BAWE crawlers first "
             "(use the Corpora page)."
         )
-    partition = _build_or_load_partition(all_essays)
+    partition = _build_or_load_partition(all_paras)
     ids = set(partition.get(slot, []))
     if not ids:
         raise RuntimeError(
-            f"No essays were assigned to the '{slot}' slot. "
-            "This usually means no essays passed the quality filter — check that "
-            "MICUSP/BAWE downloads are complete."
+            f"No paragraphs were assigned to the '{slot}' slot. "
+            "Check that MICUSP/BAWE downloads are complete."
         )
-    essay_map = {e["id"]: e for e in all_essays}
-    selected  = [essay_map[i] for i in ids if i in essay_map]
+    para_map = {p["id"]: p for p in all_paras}
+    selected = [para_map[i] for i in ids if i in para_map]
 
-    # Sanity check: if <80% of partition IDs are found in the current cache,
-    # the partition is stale (built from a different extraction run).
-    # Delete it so the next call to _build_or_load_partition rebuilds cleanly.
-    match_pct = len(selected) / len(ids)
-    if match_pct < 0.80:
+    # Stale partition check: if <80% of IDs resolve, cache/partition mismatch
+    if ids and len(selected) / len(ids) < 0.80:
         log.warning(
-            "Partition/cache mismatch on slot '%s': only %d / %d IDs found "
-            "(%.0f%%). Deleting stale partition and checkpoints — will rebuild.",
-            slot, len(selected), len(ids), match_pct * 100,
+            "Partition/cache mismatch on slot '%s': %d / %d IDs found — rebuilding.",
+            slot, len(selected), len(ids),
         )
         PARTITION_FILE.unlink(missing_ok=True)
+        global _PARTITION_CACHE
+        _PARTITION_CACHE = None
         for ckpt in (CHECKPOINT_SFT, CHECKPOINT_DPO,
                      CHECKPOINT_EVAL_SFT, CHECKPOINT_EVAL_DPO):
             if ckpt.exists():
                 ckpt.unlink()
-                log.warning("  Cleared checkpoint: %s", ckpt.name)
-        # Rebuild partition now with current essays
-        partition = _build_or_load_partition(all_essays)
+        partition = _build_or_load_partition(all_paras)
         ids       = set(partition.get(slot, []))
-        selected  = [essay_map[i] for i in ids if i in essay_map]
+        selected  = [para_map[i] for i in ids if i in para_map]
 
-    log.info("Slot '%s' → %d essays", slot, len(selected))
+    log.info("Slot '%s' → %d paragraphs", slot, len(selected))
     return selected
 
 
