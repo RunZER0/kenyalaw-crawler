@@ -80,7 +80,7 @@ log = logging.getLogger(__name__)
 
 # ── Paths ─────────────────────────────────────────────────────────────────── #
 
-TRAINING_DIR = Path(os.getenv("TRAINING_DIR", r"C:\Users\victo\Desktop\lax_training"))
+TRAINING_DIR = Path(os.getenv("TRAINING_DIR", "lax_training"))
 
 SFT_TRAIN_FILE  = TRAINING_DIR / "sft_train.jsonl"
 DPO_TRAIN_FILE  = TRAINING_DIR / "dpo_train.jsonl"

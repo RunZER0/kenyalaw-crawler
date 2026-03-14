@@ -8,6 +8,7 @@ Then open: http://localhost:5000
 
 import json
 import os
+import platform
 import queue
 import random
 import subprocess
@@ -103,24 +104,30 @@ def _stop_job(job_id: str):
     with JOBS_LOCK:
         job = JOBS.get(job_id)
     if job and job["status"] == "running":
-        pid = job["proc"].pid
+        proc = job["proc"]
         try:
-            # Windows: /T kills the process AND all its child processes
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(pid)],
-                capture_output=True, timeout=5
-            )
+            if platform.system() == "Windows":
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                    capture_output=True, timeout=5
+                )
+            else:
+                proc.terminate()
         except Exception:
-            job["proc"].kill()
+            pass
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
         with JOBS_LOCK:
             JOBS[job_id]["status"] = "stopped"
 
 
 def _get_disk_stats() -> dict:
     """Count PDFs stored on disk for MICUSP and BAWE (no DB needed)."""
-    micusp_dir   = Path(os.getenv("MICUSP_PDF_DIR",  r"C:\Users\victo\Desktop\micusp_pdfs"))
-    bawe_dir     = Path(os.getenv("BAWE_PDF_DIR",    r"C:\Users\victo\Desktop\bawe_pdfs"))
-    training_dir = Path(os.getenv("TRAINING_DIR",    r"C:\Users\victo\Desktop\lax_training"))
+    micusp_dir   = Path(os.getenv("MICUSP_PDF_DIR",  "micusp_pdfs"))
+    bawe_dir     = Path(os.getenv("BAWE_PDF_DIR",    "bawe_pdfs"))
+    training_dir = Path(os.getenv("TRAINING_DIR",    "lax_training"))
 
     def _count_pdfs(d: Path) -> int:
         if not d.exists():
@@ -286,6 +293,7 @@ def api_stop(job_id: str):
 def api_download(file_type: str):
     """Download one of the four training JSONL files."""
     training_dir = Path(os.getenv("TRAINING_DIR", r"C:\Users\victo\Desktop\lax_training"))
+    training_dir = Path(os.getenv("TRAINING_DIR", "lax_training"))
     file_map = {
         "sft":      training_dir / "sft_train.jsonl",
         "dpo":      training_dir / "dpo_train.jsonl",
@@ -308,7 +316,7 @@ def api_download(file_type: str):
 @app.route("/api/training/halve/<file_type>", methods=["POST"])
 def api_training_halve(file_type: str):
     """Randomly discard half the lines of a training JSONL in-place."""
-    training_dir = Path(os.getenv("TRAINING_DIR", r"C:\Users\victo\Desktop\lax_training"))
+    training_dir = Path(os.getenv("TRAINING_DIR", "lax_training"))
     file_map = {
         "sft":      training_dir / "sft_train.jsonl",
         "dpo":      training_dir / "dpo_train.jsonl",
@@ -334,7 +342,7 @@ def api_training_halve(file_type: str):
 @app.route("/api/training/status")
 def api_training_status():
     """Return file sizes and line counts for all four training files."""
-    training_dir = Path(os.getenv("TRAINING_DIR", r"C:\Users\victo\Desktop\lax_training"))
+    training_dir = Path(os.getenv("TRAINING_DIR", "lax_training"))
 
     def _file_info(p: Path) -> dict:
         if not p.exists():
@@ -406,5 +414,6 @@ def api_logs_sse(job_id: str):
 
 # ── Entry ─────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    print("Dashboard running at http://localhost:5000")
-    app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)
+    port = int(os.getenv("PORT", 5000))
+    print(f"Dashboard running at http://localhost:{port}")
+    app.run(host="0.0.0.0", port=port, debug=False, threaded=True)

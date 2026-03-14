@@ -6,6 +6,7 @@ tqdm>=4.66
 tenacity>=8.2
 python-dotenv>=1.0
 flask>=3.0
+gunicorn>=21.2
 fpdf2>=2.7
 openai>=1.40
 tiktoken>=0.7

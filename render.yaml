@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: kenyalaw-crawler
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn dashboard:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: TRAINING_DIR
+        value: /opt/render/project/src/lax_training
+      - key: MICUSP_PDF_DIR
+        value: /opt/render/project/src/micusp_pdfs
+      - key: BAWE_PDF_DIR
+        value: /opt/render/project/src/bawe_pdfs
+      - key: PYTHONIOENCODING
+        value: utf-8
+      - key: PYTHONUTF8
+        value: "1"
